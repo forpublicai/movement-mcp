@@ -1,0 +1,35 @@
+# Slack app manifest for "Public AI MCP", installed in pubai only.
+# Spec: Technical notes §4 of "Public AI Movement MCP: plan and spec".
+# Keys checked against https://docs.slack.dev/reference/app-manifest on 2026-12-10.
+#
+# Never publicly distribute this app: Slack's MCP server only accepts
+# Marketplace and internal apps.
+display_information:
+  name: Public AI MCP
+  description: Lets members' AI assistants work in pubai's Slack as themselves.
+oauth_config:
+  redirect_urls:
+    # Use the App Platform app's address until mcp.publicai.network points at it,
+    # e.g. https://movement-mcp-xxxxx.ondigitalocean.app/auth/callback. Both can be listed.
+    - https://mcp.publicai.network/auth/callback
+  # Must match USER_SCOPES in src/movement_mcp/auth/slack.py (a test checks).
+  scopes:
+    user:
+      - search:read.public
+      - search:read.users
+      - channels:read
+      - channels:history
+      - users:read
+      - users.profile:read
+      - chat:write
+      - reactions:read
+      - reactions:write
+  # Irreversible once on. The spec uses a client secret instead.
+  pkce_enabled: false
+settings:
+  is_mcp_enabled: true
+  # Irreversible once on. Off for the spike; see docs/m0-spike.md.
+  token_rotation_enabled: false
+  org_deploy_enabled: false
+# Later, opt-in sign-in only: search:read.private, groups:history, im:history, mpim:history.
+# Phase 2 adds bot scopes for the mirror: channels:history, channels:read, users:read.

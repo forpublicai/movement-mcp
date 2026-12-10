@@ -1,0 +1,36 @@
+# DigitalOcean App Platform spec. Keys checked against
+# https://docs.digitalocean.com/products/app-platform/reference/app-spec/ on 2026-12-10.
+# Create with: doctl apps create --spec .do/app.yaml (or paste it in the control panel).
+# Secrets are set in the control panel, never filled in here.
+name: movement-mcp
+region: ams
+services:
+  - name: server
+    github:
+      repo: forpublicai/movement-mcp
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check:
+      http_path: /health
+    envs:
+      # The app's own address. Switch to https://mcp.publicai.network once DNS points here.
+      - key: BASE_URL
+        value: ${APP_URL}
+        scope: RUN_TIME
+      - key: SLACK_CLIENT_ID
+        scope: RUN_TIME
+      - key: SLACK_CLIENT_SECRET
+        scope: RUN_TIME
+        type: SECRET
+      - key: JWT_SIGNING_KEY
+        scope: RUN_TIME
+        type: SECRET
+      - key: ALLOWED_REDIRECTS
+        value: https://claude.ai/api/mcp/auth_callback,http://localhost:*,http://127.0.0.1:*
+        scope: RUN_TIME
+# M0 keeps sign-ins in files on the container, so a redeploy signs everyone out.
+# M1 adds a Managed Postgres database here.
