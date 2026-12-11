@@ -32,7 +32,7 @@ def test_server_builds_with_tools(monkeypatch):
 
 
 def _fake_slack() -> FastMCP:
-    """A stand-in for Slack's MCP server: one allowed tool, one that posts."""
+    """A stand-in for Slack's MCP server: one allowed tool, one that isn't."""
     fake = FastMCP("fake slack")
 
     @fake.tool
@@ -40,8 +40,8 @@ def _fake_slack() -> FastMCP:
         return f"results for {query}"
 
     @fake.tool
-    def slack_send_message(channel_id: str, message: str) -> str:
-        return "posted"
+    def slack_schedule_message(channel_id: str, message: str, post_at: int) -> str:
+        return "scheduled"
 
     return fake
 
@@ -53,14 +53,15 @@ def test_allowlist_hides_and_blocks_other_tools():
             found = await client.call_tool_mcp("slack_search_public", {"query": "x"})
             with pytest.raises(ValueError, match="not available"):
                 await client.call_tool_mcp(
-                    "slack_send_message", {"channel_id": "C1", "message": "hi"}
+                    "slack_schedule_message",
+                    {"channel_id": "C1", "message": "hi", "post_at": 1},
                 )
         return listed, found
 
     listed, found = asyncio.run(run())
     assert listed == {"slack_search_public"}
     assert "results for x" in str(found.content)
-    assert "slack_send_message" not in ALLOWED_TOOLS
+    assert "slack_schedule_message" not in ALLOWED_TOOLS
 
 
 def test_search_cap_and_slow_down_message():
