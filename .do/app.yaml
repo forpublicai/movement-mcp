@@ -3,9 +3,19 @@
 # was created in the control panel and its config lives there. Keep this copy in step by
 # re-exporting after changes (`doctl apps spec get <app id>` once doctl is set up).
 # Team: Metagov. Project: public-ai-mcp. App ID: 379ef9b3-356e-43e2-8bb5-5fa503c7432c.
+# Cost: about $20/month ($5 for the service, $15.15 for the database).
 alerts:
 - rule: DEPLOYMENT_FAILED
 - rule: DOMAIN_FAILED
+databases:
+# Managed Postgres (1 GB, 10 GiB, Frankfurt), attached with the app as a trusted source.
+- cluster_name: movement-mcp-db
+  db_name: defaultdb
+  db_user: doadmin
+  engine: PG
+  name: movement-mcp-db
+  production: true
+  version: "18"
 domains:
 - domain: mcp.publicai.network
   type: PRIMARY
@@ -25,8 +35,9 @@ region: fra
 services:
 - dockerfile_path: /Dockerfile
   envs:
-  # Set in the control panel. BASE_URL is ${APP_URL}; the others are the Slack app's
-  # credentials and the key that signs the tokens we issue (SECRET = encrypted).
+  # Set in the control panel. BASE_URL is ${APP_URL}; DATABASE_URL is bound from the
+  # database; the rest are the Slack app's credentials, the key that signs the tokens we
+  # issue, and the Fernet key that encrypts stored sign-ins (SECRET = encrypted).
   - key: BASE_URL
     scope: RUN_TIME
   - key: SLACK_CLIENT_ID
@@ -37,10 +48,21 @@ services:
   - key: JWT_SIGNING_KEY
     scope: RUN_AND_BUILD_TIME
     type: SECRET
+  - key: DATABASE_URL
+    scope: RUN_TIME
+  - key: TOKEN_ENCRYPTION_KEY
+    scope: RUN_TIME
+    type: SECRET
   github:
     branch: main
     deploy_on_push: true
     repo: forpublicai/movement-mcp
+  health_check:
+    failure_threshold: 9
+    http_path: /health
+    period_seconds: 10
+    success_threshold: 1
+    timeout_seconds: 1
   http_port: 8080
   instance_count: 1
   instance_size_slug: apps-s-1vcpu-0.5gb
