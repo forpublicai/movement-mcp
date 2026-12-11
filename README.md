@@ -2,7 +2,7 @@
 
 The Public AI Movement MCP server. It lets a member's AI assistant (Claude, ChatGPT, and others) work in Public AI's Slack workspace **as that member**: sign in with Slack once, then search, read and post with confirmation.
 
-**Status:** M0, the sign-in spike. The server signs members in with Slack and has one real tool, `whoami`. See [docs/m0-spike.md](docs/m0-spike.md).
+**Status:** M0, the sign-in spike, is live at `https://mcp.publicai.network/mcp`. Members can sign in with Slack; the only real tool is `whoami`. Searching, reading and posting come in M1 and M2. See [docs/m0-spike.md](docs/m0-spike.md).
 
 ## How it works
 
@@ -24,7 +24,9 @@ The MCP endpoint is `http://127.0.0.1:8000/mcp`; `/health` answers `{"ok": true}
 
 ## Deploy
 
-It runs on DigitalOcean App Platform from the `Dockerfile`, as described in [.do/app.yaml](.do/app.yaml). Secrets are set in App Platform, never in the repo.
+It runs at `https://mcp.publicai.network` on DigitalOcean App Platform (Frankfurt), built from the `Dockerfile` on every push to `main`. [.do/app.yaml](.do/app.yaml) is an export of the live config; the control panel is where it is actually set. Secrets are set there too, never in the repo.
+
+Until sign-ins are stored in Postgres (milestone M1), every deploy signs everyone out.
 
 ## License
 
