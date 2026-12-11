@@ -1,0 +1,247 @@
+# Which pubai Slack channels belong to which project, chapter, topic or event.
+# Read by find_channels. Seeded on 2026-12-11 from the 2 Dec 2026 list of all 88 public
+# channels, grouped by their names and purposes: a DRAFT for a steward to correct.
+# Public channel names only. No people (this repo is public).
+# Left out: shared Slack Connect channels (metagov, research, research-papers), which
+# are mostly other organisations' members, and admin or test channels.
+#
+# kind: project | chapter | topic | event | community
+# parent: the hub this one sits inside (chapters can nest)
+# aliases: other names people use for it
+
+# Projects and workstreams
+- name: Inference Utility
+  kind: project
+  channels: [inference-utility]
+  aliases: [public inference, inference]
+- name: Swiss Inference
+  kind: project
+  channels: [swiss-inference]
+  aliases: [switzerland inference, swiss node]
+- name: British Inference
+  kind: project
+  channels: [british-inference]
+  aliases: [uk inference]
+- name: Singapore Inference
+  kind: project
+  channels: [singapore-inference]
+- name: Public AI Plus
+  kind: project
+  channels: [public-ai-plus]
+- name: Apertus Connect
+  kind: project
+  channels: [apertus-connect]
+  aliases: [apertus]
+- name: Public Library AI
+  kind: project
+  channels: [public-library-ai, interlibrary-training]
+  aliases: [libraries, library partners]
+- name: FineWeb IA
+  kind: project
+  channels: [fineweb-ia]
+  aliases: [fineweb, internet archive]
+- name: UK Data Library
+  kind: project
+  channels: [proj-uk-data-library]
+- name: Project Back It Up
+  kind: project
+  channels: [project-back-it-up]
+  aliases: [back it up]
+- name: Policy Gap Map
+  kind: project
+  channels: [policy-gap-map]
+  aliases: [day one, new congress plan]
+- name: Policy paper
+  kind: project
+  channels: [policy-paper, open-source-win-paper]
+- name: Public comments and sign-on letters
+  kind: project
+  channels: [public-comments, sign-on-letter]
+- name: Lobbying
+  kind: project
+  channels: [caucus-lobbying, uk-lobbying]
+  aliases: [caucus, advocacy]
+- name: Funder guide and procurement
+  kind: project
+  channels: [funder-guide-and-procurement]
+  aliases: [procurement, funders]
+- name: Bridge clearinghouse
+  kind: project
+  channels: [bridge_clearinghouse]
+  aliases: [clearinghouse]
+- name: Public markets
+  kind: project
+  channels: [public-markets]
+- name: SafeMolt
+  kind: project
+  channels: [safemolt]
+- name: SAIL (Sovereign AI Leadership)
+  kind: project
+  channels: [sail-sovereign]
+  aliases: [sail, sovereign ai ratings]
+- name: Speculative fiction
+  kind: project
+  channels: [speculative-fiction]
+- name: Benchmarks
+  kind: project
+  channels: [benchmarks]
+- name: Turing Fringe
+  kind: project
+  channels: [proj-turing-fringe]
+- name: Wiki AI
+  kind: project
+  channels: [proj-wiki-ai]
+  aliases: [wikipedia]
+- name: AI Potluck
+  kind: project
+  channels: [aipotluck-dogfood, potluck-testing]
+  aliases: [potluck]
+- name: AI Commons
+  kind: project
+  channels: [ai-commons]
+- name: Best exam
+  kind: project
+  channels: [best-exam]
+- name: Gaming and simulation
+  kind: project
+  channels: [gaming-and-simulation]
+- name: Tool development
+  kind: project
+  channels: [tool-development]
+- name: Website
+  kind: project
+  channels: [website]
+  aliases: [publicai.network]
+- name: Newsletter and communications
+  kind: project
+  channels: [newsletter, communications]
+  aliases: [substack, comms]
+- name: Movement tech
+  kind: project
+  channels: [movement-tech]
+  aliases: [fellowship, mcp]
+
+# Chapters
+- name: Students
+  kind: chapter
+  channels: [students]
+  aliases: [student chapters, student pods]
+- name: Student pod Dragon
+  kind: chapter
+  parent: Students
+  channels: [peer-mentorship-pod-dragon]
+- name: Student pod Griffin
+  kind: chapter
+  parent: Students
+  channels: [peer-mentorship-pod-griffin]
+- name: Asia
+  kind: chapter
+  channels: [local-asia]
+- name: Canada
+  kind: chapter
+  channels: [local-ca-national]
+- name: Europe
+  kind: chapter
+  channels: [local-europe]
+- name: Latin America
+  kind: chapter
+  channels: [local-latin-america]
+- name: London
+  kind: chapter
+  channels: [local-uk-london-area]
+  aliases: [uk, united kingdom]
+- name: Boston
+  kind: chapter
+  channels: [local-us-boston-area]
+- name: Washington DC
+  kind: chapter
+  channels: [local-us-dc-dmv-area]
+  aliases: [dc, dmv]
+- name: New York
+  kind: chapter
+  channels: [local-us-nyc-area]
+  aliases: [nyc]
+- name: Portland
+  kind: chapter
+  channels: [local-us-or-pdx-area]
+  aliases: [pdx, oregon]
+- name: San Francisco Bay Area
+  kind: chapter
+  channels: [local-us-sf-bay-area]
+  aliases: [sf, bay area]
+- name: Southern California
+  kind: chapter
+  channels: [local-us-socal]
+  aliases: [socal, los angeles]
+
+# Topics ("stack layers" and themes, not projects)
+- name: Compute
+  kind: topic
+  channels: [compute]
+- name: Data
+  kind: topic
+  channels: [data]
+- name: Labor
+  kind: topic
+  channels: [labor]
+  aliases: [labour, work]
+- name: Product
+  kind: topic
+  channels: [product]
+- name: Education and AI
+  kind: topic
+  channels: [education-and-ai]
+  aliases: [education]
+- name: Use cases
+  kind: topic
+  channels: [use-cases]
+- name: Agents
+  kind: topic
+  channels: [agents]
+- name: Alignment and safety
+  kind: topic
+  channels: [alignment, safety]
+- name: Fine-tuning
+  kind: topic
+  channels: [fine-tuning]
+- name: Napkin math
+  kind: topic
+  channels: [napkin-math]
+- name: Writing
+  kind: topic
+  channels: [writing]
+- name: The public
+  kind: topic
+  channels: [the-public]
+
+# Events
+- name: AI Action Summit, Paris
+  kind: event
+  channels: [event-ai-action-summit-paris]
+- name: AI Impact Summit, Delhi
+  kind: event
+  channels: [event-ai-impact-summit-delhi]
+- name: DWeb 2026
+  kind: event
+  channels: [event-dweb-2026]
+- name: ICML 2025
+  kind: event
+  channels: [event-icml-2025]
+- name: MozFest
+  kind: event
+  channels: [event-mozfest]
+- name: NeurIPS
+  kind: event
+  channels: [event-neurips]
+- name: Newspeak, 16 November
+  kind: event
+  channels: [event-newspeak-16-nov]
+- name: UNGA and Climate Week NYC
+  kind: event
+  channels: [event-unga-climate-week-nyc]
+
+# Community-wide
+- name: Community
+  kind: community
+  channels: [general, start-here, intros, random, boost, events, news-and-inspo, opportunities, memes]
+  aliases: [weekly updates, huddle, announcements]

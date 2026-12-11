@@ -46,6 +46,7 @@ class SlackTokenVerifier(TokenVerifier):
 
     def __init__(self, cache_ttl_seconds: int = 60):
         super().__init__()
+        self._cache_ttl = cache_ttl_seconds
         self._cache = TokenCache(ttl_seconds=cache_ttl_seconds)
 
     async def verify_token(self, token: str) -> AccessToken | None:
@@ -56,6 +57,10 @@ class SlackTokenVerifier(TokenVerifier):
         if result is not None:
             self._cache.set(token, result)
         return result
+
+    def forget(self, token: str) -> None:
+        """Drop a token from the cache, e.g. after it is revoked."""
+        self._cache = TokenCache(ttl_seconds=self._cache_ttl)
 
     async def _verify_with_slack(self, token: str) -> AccessToken | None:
         try:

@@ -16,7 +16,7 @@ from fastmcp.server.providers.proxy import ProxyProvider
 
 SLACK_MCP_URL = "https://mcp.slack.com/mcp"
 
-# M1: read-only tools. Posting and reactions arrive in M2, with confirmation.
+# Read tools, plus writes that confirm.py makes the member confirm (drafts excepted).
 ALLOWED_TOOLS = frozenset(
     {
         "slack_search_public",
@@ -25,6 +25,9 @@ ALLOWED_TOOLS = frozenset(
         "slack_read_channel",
         "slack_read_thread",
         "slack_get_reactions",
+        "slack_send_message",
+        "slack_send_message_draft",
+        "slack_add_reaction",
     }
 )
 

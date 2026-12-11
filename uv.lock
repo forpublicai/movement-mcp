@@ -712,12 +712,12 @@ dependencies = [
     { name = "fastmcp" },
     { name = "httpx" },
     { name = "py-key-value-aio", extra = ["postgresql", "wrappers-encryption"] },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
-    { name = "pyyaml" },
 ]
 
 [package.metadata]
@@ -725,13 +725,11 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.2.8" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "py-key-value-aio", extras = ["postgresql", "wrappers-encryption"], specifier = ">=0.5.0" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
 ]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
-]
+dev = [{ name = "pytest", specifier = ">=9.2.0" }]
 
 [[package]]
 name = "openapi-pydantic"
