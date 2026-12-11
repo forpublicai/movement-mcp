@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "fastmcp>=4.2.8",
     "httpx>=0.29.0",
+    "py-key-value-aio[postgresql,wrappers-encryption]>=0.5.0",
 ]
 
 [project.scripts]

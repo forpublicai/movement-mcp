@@ -10,8 +10,12 @@ from __future__ import annotations
 import os
 
 import httpx
+from cryptography.fernet import Fernet
 from fastmcp.server.auth import OAuthProxy, TokenVerificationError, TokenVerifier
 from fastmcp.server.auth.auth import AccessToken
+from fastmcp.utilities.token_cache import TokenCache
+from key_value.aio.protocols import AsyncKeyValue
+from key_value.aio.wrappers.encryption import FernetEncryptionWrapper
 
 SLACK_AUTHORIZE_URL = "https://slack.com/oauth/v2_user/authorize"
 SLACK_TOKEN_URL = "https://slack.com/api/oauth.v2.user.access"
@@ -36,10 +40,24 @@ class SlackTokenVerifier(TokenVerifier):
 
     Returning None tells OAuthProxy the token is dead, so it tries a refresh.
     Raising TokenVerificationError means Slack couldn't answer; the token is
-    left alone.
+    left alone. Successful checks are cached briefly: OAuthProxy verifies on
+    every request, and a revoked token still stops working within a minute.
     """
 
+    def __init__(self, cache_ttl_seconds: int = 60):
+        super().__init__()
+        self._cache = TokenCache(ttl_seconds=cache_ttl_seconds)
+
     async def verify_token(self, token: str) -> AccessToken | None:
+        cached, result = self._cache.get(token)
+        if cached:
+            return result
+        result = await self._verify_with_slack(token)
+        if result is not None:
+            self._cache.set(token, result)
+        return result
+
+    async def _verify_with_slack(self, token: str) -> AccessToken | None:
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 response = await client.post(
@@ -74,10 +92,26 @@ class SlackTokenVerifier(TokenVerifier):
         )
 
 
+def _storage_from_env() -> AsyncKeyValue | None:
+    """Encrypted Postgres storage for sign-ins, or None for FastMCP's local file store.
+
+    With DATABASE_URL set, TOKEN_ENCRYPTION_KEY (a Fernet key) is required: Slack
+    tokens and client registrations are encrypted before they reach the database.
+    """
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        return None
+    from key_value.aio.stores.postgresql import PostgreSQLStore
+
+    return FernetEncryptionWrapper(
+        key_value=PostgreSQLStore(url=url, table_name="oauth_store"),
+        fernet=Fernet(os.environ["TOKEN_ENCRYPTION_KEY"]),
+        raise_on_decryption_error=False,
+    )
+
+
 def slack_auth_from_env() -> OAuthProxy:
     allowed = os.environ.get("ALLOWED_REDIRECTS")
-    # Spike: a short lifetime for our own tokens forces clients to refresh.
-    access_ttl = os.environ.get("ACCESS_TOKEN_TTL_SECONDS")
     return OAuthProxy(
         upstream_authorization_endpoint=SLACK_AUTHORIZE_URL,
         upstream_token_endpoint=SLACK_TOKEN_URL,
@@ -88,12 +122,12 @@ def slack_auth_from_env() -> OAuthProxy:
         redirect_path="/auth/callback",
         allowed_client_redirect_uris=allowed.split(",") if allowed else None,
         jwt_signing_key=os.environ.get("JWT_SIGNING_KEY"),
-        fastmcp_access_token_expiry_seconds=int(access_ttl) if access_ttl else None,
+        client_storage=_storage_from_env(),
         # The app is a confidential client with PKCE off (spec A4), and Slack
         # isn't an RFC 8707 resource server.
         forward_pkce=False,
         forward_resource=False,
         # OAuthProxy would send scopes space-separated; Slack documents commas.
-        # Open question for the spike: whether v2_user also wants user_scope.
+        # Plain `scope` works for v2_user (checked in the M0 spike).
         extra_authorize_params={"scope": ",".join(USER_SCOPES)},
     )
