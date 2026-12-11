@@ -1,6 +1,7 @@
 # Slack app manifest for "Public AI MCP", installed in pubai only.
 # Spec: Technical notes §4 of "Public AI Movement MCP: plan and spec".
 # Keys checked against https://docs.slack.dev/reference/app-manifest on 2026-12-10.
+# The app was created from this manifest on 2026-12-10 (app ID A0CREHNR59P), installed in pubai.
 #
 # Never publicly distribute this app: Slack's MCP server only accepts
 # Marketplace and internal apps.
@@ -9,9 +10,9 @@ display_information:
   description: Lets members' AI assistants work in pubai's Slack as themselves.
 oauth_config:
   redirect_urls:
-    # Use the App Platform app's address until mcp.publicai.network points at it,
-    # e.g. https://movement-mcp-xxxxx.ondigitalocean.app/auth/callback. Both can be listed.
     - https://mcp.publicai.network/auth/callback
+    # App Platform's default address for the same app.
+    - https://movement-mcp-2q3u8.ondigitalocean.app/auth/callback
   # Must match USER_SCOPES in src/movement_mcp/auth/slack.py (a test checks).
   scopes:
     user:

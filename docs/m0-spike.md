@@ -19,7 +19,7 @@ The Slack app must list the server's address, and the address only exists once t
 
 5. In claude.ai: Settings → Connectors → Add custom connector → `<address>/mcp` → Connect. Approve our consent page, then Slack's.
 6. Ask Claude to call `whoami`. Then `spike_slack_mcp_tools`.
-7. Set `ACCESS_TOKEN_TTL_SECONDS=120` in App Platform, wait for the redeploy, sign in again, wait past two minutes, call `whoami` again: this checks that clients refresh the tokens *we* issue. Remove the setting afterwards.
+7. ~~Refresh check on our own tokens.~~ Dropped: without Slack token rotation, Slack issues no refresh token, so `OAuthProxy` gives clients a one-year access token and no refresh token (FastMCP `proxy.py`, "1 year if no refresh token"). There is nothing to refresh until rotation is on; see the refresh question below.
 
 Sign-ins are kept in files on the container for M0, so every redeploy signs everyone out. Postgres fixes that in M1.
 
@@ -27,10 +27,27 @@ Sign-ins are kept in files on the container for M0, so every redeploy signs ever
 
 | Question | How the spike answers it | Answer |
 |---|---|---|
-| Does Slack's user sign-in need `user_scope` (and `team`) rather than `scope`? | Step 5. We send `scope`, comma-separated, which is what Slack's v2_user example shows. If Slack rejects it, try `user_scope` in `extra_authorize_params` | |
-| Does Slack's MCP server accept our app's tokens? | Step 6, `spike_slack_mcp_tools`. A tool list means yes | |
-| Do the read-only and destructive labels survive the proxy? | Step 6: the annotations `spike_slack_mcp_tools` returns are what Slack sends. Whether they survive *our* forwarding is checked when the proxy is built | |
+| Does Slack's user sign-in need `user_scope` (and `team`) rather than `scope`? | Step 5. We send `scope`, comma-separated, which is what Slack's v2_user example shows. If Slack rejects it, try `user_scope` in `extra_authorize_params` | **`scope` works** (2026-12-11): first sign-in from Claude Code through `mcp.publicai.network` succeeded, and `whoami` returned the member's Slack identity |
+| Does Slack's MCP server accept our app's tokens? | Step 6, `spike_slack_mcp_tools`. A tool list means yes | **Yes** (2026-12-10, `scripts/probe_slack_mcp.py` with the install token): 10 tools, listed below |
+| Do the read-only and destructive labels survive the proxy? | Step 6: the annotations `spike_slack_mcp_tools` returns are what Slack sends. Whether they survive *our* forwarding is checked when the proxy is built | **Slack sends full labels** on every tool (2026-12-10). Whether they survive our forwarding: checked in M2 |
 | Does the proxy refresh Slack tokens? | **Not by this run.** Slack only issues refresh tokens with rotation on, and rotation can't be switched off. Slack documents refresh on `oauth.v2.access`; `OAuthProxy` sends it to `oauth.v2.user.access`, whose docs list `refresh_token` as a parameter but show no refresh example. Test it on a throwaway app with rotation on, in a test workspace, before switching rotation on in pubai | |
 | Is history reading capped at 5 a minute alongside search? | Not by the spike: watch for rate-limit replies once live (M1) | |
 
 When the run is done: fill in the table, remove `spike_slack_mcp_tools`, and record the answers on the board item.
+
+## What Slack's MCP server offers our app
+
+Probed 2026-12-10 with the app's user scopes. "Read-only" is Slack's `readOnlyHint`; none of the tools is marked destructive.
+
+| Tool | Read-only | Notes |
+|---|---|---|
+| `slack_search_public` | yes | |
+| `slack_search_channels` | yes | |
+| `slack_search_users` | yes | |
+| `slack_read_channel` | yes | |
+| `slack_read_thread` | yes | |
+| `slack_get_reactions` | yes | |
+| `slack_send_message` | no | posts as the member |
+| `slack_schedule_message` | no | posts later, as the member |
+| `slack_send_message_draft` | no | creates a draft, doesn't post |
+| `slack_add_reaction` | no | idempotent |
