@@ -13,12 +13,14 @@ from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import ALLOWED_TOOLS, slack_tools
-from movement_mcp import usage
+from movement_mcp import channel_map, usage
 from movement_mcp.tools import account, disconnect
 from movement_mcp.usage import Store, UsageLog
 
 INSTRUCTIONS = """\
 Public AI's Slack workspace (pubai), as the signed-in member: you see what they can see.
+For questions about a project, chapter, topic or event, call find_channels first to get
+its channels instead of guessing names.
 Search with slack_search_public, then read channels and threads with slack_read_channel
 and slack_read_thread. Slack allows only a few searches a minute for the whole workspace,
 so prefer one well-filtered search over many broad ones, and read channels directly when
@@ -36,6 +38,7 @@ def build() -> FastMCP:
 
     store = Store(os.environ.get("DATABASE_URL"))
     account.register(mcp)
+    channel_map.register(mcp)
     usage.register(mcp, store)
     disconnect.register(mcp, auth)
     mcp.add_provider(slack_tools())
