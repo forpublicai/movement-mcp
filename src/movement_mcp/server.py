@@ -13,29 +13,33 @@ from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import ALLOWED_TOOLS, slack_tools
-from movement_mcp.tools import account
+from movement_mcp import usage
+from movement_mcp.tools import account, disconnect
+from movement_mcp.usage import Store, UsageLog
 
 INSTRUCTIONS = """\
 Public AI's Slack workspace (pubai), as the signed-in member: you see what they can see.
 Search with slack_search_public, then read channels and threads with slack_read_channel
 and slack_read_thread. Slack allows only a few searches a minute for the whole workspace,
 so prefer one well-filtered search over many broad ones, and read channels directly when
-you know them. Posting a message or a reaction asks the member to confirm first;
-if their app can't ask, write a draft with slack_send_message_draft and they send it
-from Slack. Use whoami to see who you are signed in as."""
+you know them. Posting a message or a reaction asks the member to confirm first.
+If something can't be done, tell the maintainers with feedback. Use whoami to see who you are signed in as."""
 
 
 def build() -> FastMCP:
-    mcp = FastMCP(
-        "Public AI Movement", instructions=INSTRUCTIONS, auth=slack_auth_from_env()
-    )
+    auth = slack_auth_from_env()
+    mcp = FastMCP("Public AI Movement", instructions=INSTRUCTIONS, auth=auth)
 
     @mcp.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({"ok": True})
 
+    store = Store(os.environ.get("DATABASE_URL"))
     account.register(mcp)
+    usage.register(mcp, store)
+    disconnect.register(mcp, auth)
     mcp.add_provider(slack_tools())
+    mcp.add_middleware(UsageLog(store))
     mcp.add_middleware(ConfirmWrites())
     mcp.add_middleware(SearchLimit())
     # About 20k tokens: under Claude Code's ~25k-token cap per tool result. Slack's own

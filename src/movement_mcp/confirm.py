@@ -8,9 +8,10 @@ elicitation, before forwarding a write:
   question; the client asks the member and calls again with the answer.
 - Older clients: the question is pushed mid-call with ctx.elicit.
 
-A client that can't ask gets an error and nothing is posted. Drafts need no
-confirmation: a draft only appears in the member's own Slack composer, and the
-member sends it themselves.
+A client that can't show the question (ChatGPT, which doesn't implement
+elicitation) is not blocked: its own approval prompt runs before any tool not
+marked read-only, so the member is still asked, by the client. Drafts need no
+confirmation: a draft only appears in the member's own Slack composer.
 """
 
 from __future__ import annotations
@@ -29,11 +30,6 @@ from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 CONFIRM_TOOLS = frozenset({"slack_send_message", "slack_add_reaction"})
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
-CANT_ASK = (
-    "Not sent: this AI app can't show a confirmation, so this server won't post on "
-    "the member's behalf. Use slack_send_message_draft instead; the member can review "
-    "and send the draft in Slack."
-)
 
 
 def describe(tool: str, args: dict[str, Any]) -> str:
@@ -76,6 +72,12 @@ def _is_modern(ctx: Context) -> bool:
     return rc is not None and rc.protocol_version in MODERN_PROTOCOL_VERSIONS
 
 
+def _client_can_ask(ctx: Context) -> bool:
+    params = getattr(ctx.session, "client_params", None)
+    capabilities = getattr(params, "capabilities", None)
+    return getattr(capabilities, "elicitation", None) is not None
+
+
 class ConfirmWrites(Middleware):
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         tool = context.message.name
@@ -94,10 +96,10 @@ class ConfirmWrites(Middleware):
                 raise ToolError(NOT_CONFIRMED)
             return await call_next(context)
 
-        try:
-            answer = await ctx.elicit(message, Confirmation)
-        except Exception as e:
-            raise ToolError(CANT_ASK) from e
+        if not _client_can_ask(ctx):
+            # Rely on the client's own approval prompt for write tools.
+            return await call_next(context)
+        answer = await ctx.elicit(message, Confirmation)
         if getattr(answer, "action", None) != "accept" or answer.data.confirm is not True:
             raise ToolError(NOT_CONFIRMED)
         return await call_next(context)

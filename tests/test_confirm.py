@@ -73,13 +73,14 @@ def test_drafts_need_no_confirmation():
     assert error is None and asked == [] and posted == ["draft:hello"]
 
 
-def test_client_that_cant_ask_posts_nothing():
+def test_client_that_cant_ask_relies_on_its_own_prompt():
+    """No elicitation support (like ChatGPT): the server doesn't ask; the client's own
+    approval prompt for non-read-only tools does."""
     posted = []
 
     async def run():
         async with Client(_server(posted), mode="legacy") as c:  # no elicitation handler
             await c.call_tool("slack_send_message", {"channel_id": "C1", "message": "x"})
 
-    with pytest.raises(ToolError, match="can't show a confirmation"):
-        asyncio.run(run())
-    assert posted == []
+    asyncio.run(run())
+    assert posted == ["x"]
