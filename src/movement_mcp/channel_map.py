@@ -46,7 +46,9 @@ def find(query: str = "", kind: str | None = None, hubs: list[dict] | None = Non
         matches = hubs
     else:
         scored = sorted(((_score(h, query), h) for h in hubs), key=lambda p: -p[0])
-        matches = [h for s, h in scored if s > 0][:5]
+        # A name or channel match beats hubs that only share a word like "public".
+        floor = 50 if scored and scored[0][0] >= 50 else 1
+        matches = [h for s, h in scored if s >= floor][:5]
     children = {}
     for h in all_hubs:
         if h.get("parent"):

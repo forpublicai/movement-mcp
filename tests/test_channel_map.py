@@ -35,3 +35,8 @@ def test_kind_filter_and_misses():
     chapters = find("", kind="chapter")
     assert len(chapters) == 14 and all(h["kind"] == "chapter" for h in chapters)
     assert find("zzzz no such thing") == []
+
+
+def test_a_clear_match_hides_word_overlaps():
+    assert [h["name"] for h in find("Public Library AI")] == ["Public Library AI"]
+    assert len(find("inference")) > 1  # no single clear match: show the candidates
