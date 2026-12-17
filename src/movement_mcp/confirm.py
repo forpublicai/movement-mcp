@@ -13,15 +13,24 @@ elicitation) is not blocked: its own approval prompt runs before any tool not
 marked read-only, so the member is still asked, by the client. Drafts need no
 confirmation: a draft only appears in the member's own Slack composer.
 
-Some apps advertise elicitation but never show the question (Cowork, 2026-12-11).
-So an unanswered question times out after CONFIRM_TIMEOUT seconds and the member
-is told that nothing was posted, instead of the call hanging.
+Some apps advertise elicitation but never show the question, and the call hangs
+until the app gives up (Cowork: about 180 s, anthropics/claude-ai-mcp#1046). The
+server can't make the question appear, so it fails fast and says nothing was posted:
+
+- Cowork (client version "(remote_cowork)" or header x-anthropic-client: Cowork) is
+  refused at once, before any question. This depends on how Cowork identifies
+  itself; if that changes, the call hangs again, but still posts nothing.
+- Older clients: an unanswered ctx.elicit stops after CONFIRM_TIMEOUT_SECONDS
+  (default 30).
+- 2026-07-28 clients: the server can't time out (the client holds the question);
+  a "cancel" answer gets a message saying the question may not have been shown.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -29,6 +38,7 @@ from pydantic import BaseModel, Field
 import mcp.types as mcp_types
 from fastmcp.exceptions import ToolError
 from fastmcp.server.context import Context
+from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
@@ -36,11 +46,22 @@ from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 CONFIRM_TOOLS = frozenset({"slack_send_message", "slack_add_reaction"})
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
-CONFIRM_TIMEOUT = 60  # seconds
+CONFIRM_TIMEOUT = float(os.environ.get("CONFIRM_TIMEOUT_SECONDS", "30"))
+_INSTEAD = (
+    "Post from Claude chat or Claude Code instead, or ask for a Slack draft "
+    "(slack_send_message_draft)."
+)
 NOT_ANSWERED = (
     "Not sent: the confirmation question got no answer, so nothing was posted. "
-    "This app may not show confirmation questions. Post from Claude chat or "
-    "Claude Code instead, or ask for a Slack draft (slack_send_message_draft)."
+    "This app may not show confirmation questions. " + _INSTEAD
+)
+CANNOT_ASK = (
+    "Not sent: this app (Cowork) doesn't show confirmation questions, so nothing "
+    "was posted. " + _INSTEAD
+)
+CANCELLED = (
+    "Not sent: the confirmation was cancelled, so nothing was posted. If you saw no "
+    "question, this app may not show them. " + _INSTEAD
 )
 
 log = logging.getLogger("movement_mcp.confirm")
@@ -94,8 +115,15 @@ def _client_can_ask(ctx: Context) -> bool:
 
 def _client_name(ctx: Context) -> str:
     params = getattr(ctx.session, "client_params", None)
-    info = getattr(params, "clientInfo", None)
+    info = getattr(params, "client_info", None)
     return f"{getattr(info, 'name', '?')} {getattr(info, 'version', '')}".strip()
+
+
+def _shows_no_questions(ctx: Context) -> bool:
+    """Cowork, which drops the question (anthropics/claude-ai-mcp#1046)."""
+    if "remote_cowork" in _client_name(ctx).lower():
+        return True
+    return get_http_headers().get("x-anthropic-client", "").lower() == "cowork"
 
 
 class ConfirmWrites(Middleware):
@@ -106,13 +134,21 @@ class ConfirmWrites(Middleware):
         ctx = context.fastmcp_context
         message = describe(tool, context.message.arguments or {})
 
+        if _shows_no_questions(ctx):
+            log.warning("refused %s: client can't show questions; client: %s", tool, _client_name(ctx))
+            raise ToolError(CANNOT_ASK)
+
         if _is_modern(ctx):
             answers = ctx.input_responses or {}
             if REQUEST_KEY not in answers:
                 return InputRequiredToolResult(
                     mcp_types.InputRequiredResult(input_requests={REQUEST_KEY: _question(message)})
                 )
-            if not _accepted(answers[REQUEST_KEY]):
+            answer = answers[REQUEST_KEY]
+            if not _accepted(answer):
+                if getattr(answer, "action", None) == "cancel":
+                    log.warning("confirmation cancelled; client: %s", _client_name(ctx))
+                    raise ToolError(CANCELLED)
                 raise ToolError(NOT_CONFIRMED)
             return await call_next(context)
 

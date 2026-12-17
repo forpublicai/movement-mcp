@@ -25,7 +25,9 @@ Which apps can post:
 |---|---|
 | Claude chat (claude.ai, desktop, mobile), Claude Code | Yes: the app shows the confirmation question |
 | ChatGPT | Yes: its own approval prompt asks you instead |
-| Cowork (outside chat) | Not reliably: it may not show the question. After 60 seconds the post stops with "nothing was posted"; post from Claude chat or ask for a draft |
+| Cowork | No: it receives the question but doesn't show it ([anthropics/claude-ai-mcp#1046](https://github.com/anthropics/claude-ai-mcp/issues/1046)). The server refuses posts from Cowork at once with "nothing was posted"; drafts still work |
+
+Other apps that don't show the question: on the older MCP protocol the post stops after 30 seconds (`CONFIRM_TIMEOUT_SECONDS`) with "nothing was posted". On the 2026-07-28 protocol the app holds the question, so the server can't stop it sooner; nothing is posted either way. Confirmation is never skipped.
 
 Private channels and DMs are not included. Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
 
