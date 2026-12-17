@@ -19,6 +19,14 @@ Add `https://mcp.publicai.network/mcp` as a connector in your AI app and sign in
 | `disconnect` | Revoke the server's access to your Slack and delete your stored token |
 | `whoami` | Who you're signed in as |
 
+Which apps can post:
+
+| App | Posting |
+|---|---|
+| Claude chat (claude.ai, desktop, mobile), Claude Code | Yes: the app shows the confirmation question |
+| ChatGPT | Yes: its own approval prompt asks you instead |
+| Cowork (outside chat) | Not reliably: it may not show the question. After 60 seconds the post stops with "nothing was posted"; post from Claude chat or ask for a draft |
+
 Private channels and DMs are not included. Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
 
 ## How it works

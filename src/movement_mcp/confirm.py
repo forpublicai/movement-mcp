@@ -12,10 +12,16 @@ A client that can't show the question (ChatGPT, which doesn't implement
 elicitation) is not blocked: its own approval prompt runs before any tool not
 marked read-only, so the member is still asked, by the client. Drafts need no
 confirmation: a draft only appears in the member's own Slack composer.
+
+Some apps advertise elicitation but never show the question (Cowork, 2026-12-11).
+So an unanswered question times out after CONFIRM_TIMEOUT seconds and the member
+is told that nothing was posted, instead of the call hanging.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -30,6 +36,14 @@ from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 CONFIRM_TOOLS = frozenset({"slack_send_message", "slack_add_reaction"})
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
+CONFIRM_TIMEOUT = 60  # seconds
+NOT_ANSWERED = (
+    "Not sent: the confirmation question got no answer, so nothing was posted. "
+    "This app may not show confirmation questions. Post from Claude chat or "
+    "Claude Code instead, or ask for a Slack draft (slack_send_message_draft)."
+)
+
+log = logging.getLogger("movement_mcp.confirm")
 
 
 def describe(tool: str, args: dict[str, Any]) -> str:
@@ -78,6 +92,12 @@ def _client_can_ask(ctx: Context) -> bool:
     return getattr(capabilities, "elicitation", None) is not None
 
 
+def _client_name(ctx: Context) -> str:
+    params = getattr(ctx.session, "client_params", None)
+    info = getattr(params, "clientInfo", None)
+    return f"{getattr(info, 'name', '?')} {getattr(info, 'version', '')}".strip()
+
+
 class ConfirmWrites(Middleware):
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         tool = context.message.name
@@ -99,7 +119,11 @@ class ConfirmWrites(Middleware):
         if not _client_can_ask(ctx):
             # Rely on the client's own approval prompt for write tools.
             return await call_next(context)
-        answer = await ctx.elicit(message, Confirmation)
+        try:
+            answer = await asyncio.wait_for(ctx.elicit(message, Confirmation), CONFIRM_TIMEOUT)
+        except asyncio.TimeoutError:
+            log.warning("confirmation unanswered after %ss; client: %s", CONFIRM_TIMEOUT, _client_name(ctx))
+            raise ToolError(NOT_ANSWERED)
         if getattr(answer, "action", None) != "accept" or answer.data.confirm is not True:
             raise ToolError(NOT_CONFIRMED)
         return await call_next(context)

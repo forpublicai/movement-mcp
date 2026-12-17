@@ -84,3 +84,22 @@ def test_client_that_cant_ask_relies_on_its_own_prompt():
 
     asyncio.run(run())
     assert posted == ["x"]
+
+
+def test_unanswered_confirmation_fails_fast(monkeypatch):
+    """An app that advertises elicitation but never shows it: nothing posted, clear error."""
+    import movement_mcp.confirm as confirm
+
+    monkeypatch.setattr(confirm, "CONFIRM_TIMEOUT", 0.1)
+    posted = []
+
+    async def never_answers(message, response_type, params, context):
+        await asyncio.sleep(5)
+
+    async def run():
+        async with Client(_server(posted), mode="legacy", elicitation_handler=never_answers) as c:
+            await c.call_tool("slack_send_message", {"channel_id": "C1", "message": "x"})
+
+    with pytest.raises(ToolError, match="nothing was posted"):
+        asyncio.run(run())
+    assert posted == []
