@@ -84,3 +84,10 @@ def test_client_that_cant_ask_relies_on_its_own_prompt():
 
     asyncio.run(run())
     assert posted == ["x"]
+
+
+def test_every_allowed_write_except_drafts_asks_first():
+    from movement_mcp.confirm import CONFIRM_TOOLS
+    from movement_mcp.slack_proxy import WRITE_TOOLS
+
+    assert WRITE_TOOLS - {"slack_send_message_draft"} <= CONFIRM_TOOLS

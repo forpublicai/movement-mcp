@@ -13,7 +13,8 @@ oauth_config:
     - https://mcp.publicai.network/auth/callback
     # App Platform's default address for the same app.
     - https://movement-mcp-2q3u8.ondigitalocean.app/auth/callback
-  # Must match USER_SCOPES in src/movement_mcp/auth/slack.py (a test checks).
+  # Must match USER_SCOPES + PRIVATE_SCOPES and BOT_SCOPES in
+  # src/movement_mcp/auth/slack.py (a test checks). No users:read.email (owner: no).
   scopes:
     user:
       - search:read.public
@@ -25,8 +26,45 @@ oauth_config:
       - chat:write
       - reactions:read
       - reactions:write
+      - files:read
+      - files:write
+      - search:read.files
+      - canvases:read
+      - lists:read
+      - todos:read
+      - emoji:read
+      - search:read.private
+      - search:read.im
+      - search:read.mpim
+      - groups:history
+      - groups:read
+      - im:history
+      - im:read
+      - mpim:history
+      - mpim:read
+    # Private channels and DMs are opt-in (#24).
+    user_optional:
+      - search:read.private
+      - search:read.im
+      - search:read.mpim
+      - groups:history
+      - groups:read
+      - im:history
+      - im:read
+      - mpim:history
+      - mpim:read
+    # The mirror of public channels (#16), with the app's own bot token.
+    bot:
+      - channels:history
+      - channels:read
+      - users:read
   # Irreversible once on. The spec uses a client secret instead.
   pkce_enabled: false
+features:
+  # Needed for bot scopes; the bot posts nothing.
+  bot_user:
+    display_name: Public AI MCP
+    always_online: false
 settings:
   is_mcp_enabled: true
   # Irreversible once on. Off for the spike; see docs/m0-spike.md.

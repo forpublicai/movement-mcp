@@ -16,31 +16,50 @@ from fastmcp.server.providers.proxy import ProxyProvider
 
 SLACK_MCP_URL = "https://mcp.slack.com/mcp"
 
-# Read tools, plus writes that confirm.py makes the member confirm (drafts excepted).
-ALLOWED_TOOLS = frozenset(
+# Write tools let through, each behind the member confirmation (confirm.py), plus the
+# draft tool, which posts nothing. Read tools aren't listed by name: any tool Slack
+# marks read-only is let through (owner, 2026-12-19: "enable all the read abilities"),
+# so new read tools such as files, canvases and lists appear without a code change.
+WRITE_TOOLS = frozenset(
     {
-        "slack_search_public",
-        "slack_search_channels",
-        "slack_search_users",
-        "slack_read_channel",
-        "slack_read_thread",
-        "slack_get_reactions",
         "slack_send_message",
         "slack_send_message_draft",
         "slack_add_reaction",
+        "slack_schedule_message",
+        # File uploads (#26); names from Slack's MCP docs, to confirm in tools/list.
+        "slack_get_file_upload_url",
+        "slack_complete_file_upload",
     }
 )
+# Never let through, even if Slack calls them read-only.
+BLOCKED_TOOLS = frozenset()
+
+# Read-only tools seen in Slack's tool list; calls are checked against it.
+_read_only_seen: set[str] = set()
+
+
+def _is_read_only(tool: Any) -> bool:
+    annotations = getattr(tool, "annotations", None)
+    return bool(annotations and annotations.read_only_hint is True)
+
+
+def allowed(tool: Any) -> bool:
+    if tool.name in BLOCKED_TOOLS:
+        return False
+    return tool.name in WRITE_TOOLS or _is_read_only(tool)
 
 
 class SlackClient(Client):
-    """A connection to Slack's MCP server that only exposes ALLOWED_TOOLS."""
+    """A connection to Slack's MCP server exposing only read-only and allowed write tools."""
 
     async def list_tools(self, *args: Any, **kwargs: Any):
         tools = await super().list_tools(*args, **kwargs)
-        return [t for t in tools if t.name in ALLOWED_TOOLS]
+        kept = [t for t in tools if allowed(t)]
+        _read_only_seen.update(t.name for t in kept if _is_read_only(t))
+        return kept
 
     async def call_tool_mcp(self, name: str, *args: Any, **kwargs: Any):
-        if name not in ALLOWED_TOOLS:
+        if name in BLOCKED_TOOLS or (name not in WRITE_TOOLS and name not in _read_only_seen):
             raise ValueError(f"Tool {name!r} is not available through this server")
         return await super().call_tool_mcp(name, *args, **kwargs)
 

@@ -27,7 +27,16 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
-CONFIRM_TOOLS = frozenset({"slack_send_message", "slack_add_reaction"})
+CONFIRM_TOOLS = frozenset(
+    {
+        "slack_send_message",
+        "slack_add_reaction",
+        "slack_schedule_message",
+        # Uploads (#26): both steps ask until we see which one shares the file.
+        "slack_get_file_upload_url",
+        "slack_complete_file_upload",
+    }
+)
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
 
@@ -37,6 +46,9 @@ def describe(tool: str, args: dict[str, Any]) -> str:
     action = {
         "slack_send_message": "Post this message in Slack as you?",
         "slack_add_reaction": "Add this reaction in Slack as you?",
+        "slack_schedule_message": "Schedule this message to post in Slack as you, later?",
+        "slack_get_file_upload_url": "Start uploading this file to Slack as you?",
+        "slack_complete_file_upload": "Share this uploaded file in Slack as you?",
     }.get(tool, f"Run {tool} in Slack as you?")
     lines = [action]
     for key, value in args.items():

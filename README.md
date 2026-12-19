@@ -12,7 +12,9 @@ Add `https://mcp.publicai.network/mcp` as a connector in your AI app and sign in
 |---|---|
 | `slack_search_public`, `slack_search_channels`, `slack_search_users` | Search public messages and files, channels, and people (Slack's own tools) |
 | `slack_read_channel`, `slack_read_thread`, `slack_get_reactions` | Read a channel's history, a thread, or reactions |
-| `slack_send_message`, `slack_add_reaction` | Post or react as you, **after you confirm** |
+| `slack_send_message`, `slack_add_reaction`, `slack_schedule_message` | Post, react or schedule a message as you, **after you confirm** |
+| Slack's upload tools | Upload a file to a channel as you, **after you confirm** |
+| Slack's other read tools | Open shared files, read canvases, lists and to-dos, search files and emoji: any tool Slack marks read-only |
 | `slack_send_message_draft` | Put a draft in your Slack composer; you send it |
 | `find_channels` | Which channels belong to a project, chapter, topic or event ([registry/channels.yaml](registry/channels.yaml)) |
 | `feedback` | Tell the maintainers what it couldn't do |
