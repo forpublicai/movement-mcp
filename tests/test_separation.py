@@ -30,7 +30,8 @@ def fake_slack():
     seen: list[str] = []
     fake = FastMCP("fake slack mcp")
 
-    @fake.tool
+    # Marked read-only, as Slack's own search tool is.
+    @fake.tool(annotations={"readOnlyHint": True})
     def slack_search_public(query: str) -> str:
         auth = get_http_headers(include={"authorization"}).get("authorization", "")
         seen.append(auth)
