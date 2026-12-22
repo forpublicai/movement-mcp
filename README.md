@@ -63,6 +63,8 @@ It runs at `https://mcp.publicai.network` on DigitalOcean App Platform (Frankfur
 
 Sign-ins live in the attached Managed Postgres, so deploys don't sign anyone out.
 
+**Usage report.** Only the app can reach the database, so run it from the app's Console tab in the control panel: `/app/.venv/bin/python -m movement_mcp.report` (options: `--days 7`, `--feedback 20`). It is read-only and prints calls per day, active members (counts only), top tools, errors, rate-limit hits and recent feedback. Locally, `uv run --env-file .env python -m movement_mcp.report`.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
