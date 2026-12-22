@@ -114,15 +114,9 @@ def test_a_failing_migration_applies_nothing(monkeypatch):
 def test_server_startup_applies_migrations(monkeypatch):
     from cryptography.fernet import Fernet
     from fastmcp import Client
+    from conftest import fresh_database
 
-    async def fresh_database() -> str:
-        conn = await asyncpg.connect(DB)
-        await conn.execute("DROP DATABASE IF EXISTS mig_startup")
-        await conn.execute("CREATE DATABASE mig_startup")
-        await conn.close()
-        return DB.rsplit("/", 1)[0] + "/mig_startup"
-
-    url = asyncio.run(fresh_database())
+    url = fresh_database("mig_startup")
     for name, value in {
         "SLACK_CLIENT_ID": "123.456",
         "SLACK_CLIENT_SECRET": "test-secret",

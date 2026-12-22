@@ -43,9 +43,15 @@ async def disconnect_member(
     payload = auth.jwt_issuer.verify_token(bearer)
     jti = payload["jti"]
     mapping = await auth._jti_mapping_store.get(key=jti)
-    if mapping is not None:
-        await auth._end_grant(mapping.upstream_token_id)
+    await end_grant(auth, mapping.upstream_token_id if mapping else None, slack_token)
     await auth._jti_mapping_store.delete(key=jti)
+
+
+async def end_grant(auth: OAuthProxy, grant_id: str | None, slack_token: str) -> None:
+    """End a grant in OAuthProxy's storage, deleting the stored Slack token, and drop
+    the token from the verifier's cache. Used by disconnect and the idle sweep."""
+    if grant_id is not None:
+        await auth._end_grant(grant_id)
     forget = getattr(auth._token_validator, "forget", None)
     if forget:
         forget(slack_token)

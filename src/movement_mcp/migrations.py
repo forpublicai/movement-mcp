@@ -37,6 +37,18 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         """,
     ),
+    (
+        2,
+        "last use of each sign-in",
+        # One row per grant (a member's sign-in from one AI app), keyed by
+        # OAuthProxy's upstream token ID. No member ID: the grant is what gets ended.
+        """
+        CREATE TABLE grant_seen (
+            grant_id    text PRIMARY KEY,
+            last_seen   timestamptz NOT NULL DEFAULT now()
+        );
+        """,
+    ),
 ]
 
 # Any constant works; it only has to be the same in every instance of the app,

@@ -41,6 +41,8 @@ The server is built with [FastMCP](https://gofastmcp.com). Its `OAuthProxy` make
 
 Usage is logged per call (hashed member ID, tool, request shape, latency, errors), never message or search content.
 
+A sign-in unused for 90 days is ended: once a day the server revokes its Slack token and deletes the stored copy, as `disconnect` does.
+
 ## Run it locally
 
 Needs Python 3.12 and [uv](https://docs.astral.sh/uv/), plus a Slack app made from [slack/manifest.yaml](slack/manifest.yaml).
