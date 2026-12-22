@@ -29,7 +29,7 @@ def test_shape_keeps_channel_and_limit_but_not_text():
 def test_calls_and_feedback_are_recorded():
     async def run():
         conn = await asyncpg.connect(DB)
-        await conn.execute("DROP TABLE IF EXISTS usage_log; DROP TABLE IF EXISTS feedback")
+        await conn.execute("DROP TABLE IF EXISTS usage_log, feedback, schema_migrations")
         await conn.close()
 
         store = Store(DB)

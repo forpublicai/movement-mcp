@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 
 from fastmcp import FastMCP
+from fastmcp.server.lifespan import lifespan
 from fastmcp.server.middleware.response_limiting import ResponseLimitingMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
@@ -34,10 +35,19 @@ If something can't be done, tell the maintainers with feedback. Use whoami to se
 
 def build() -> FastMCP:
     auth = slack_auth_from_env()
+    store = Store(os.environ.get("DATABASE_URL"))
+
+    @lifespan
+    async def startup(server: FastMCP):
+        # Migrations run before the server takes traffic; a failure stops startup.
+        await store.open()
+        yield {}
+
     mcp = FastMCP(
         "Public AI Movement",
         instructions=INSTRUCTIONS,
         auth=auth,
+        lifespan=startup,
         website_url="https://mcp.publicai.network",
         icons=home.server_icons(),
     )
@@ -47,7 +57,6 @@ def build() -> FastMCP:
         return JSONResponse({"ok": True})
 
     home.register(mcp)
-    store = Store(os.environ.get("DATABASE_URL"))
     account.register(mcp)
     about.register(mcp)
     channel_map.register(mcp)
