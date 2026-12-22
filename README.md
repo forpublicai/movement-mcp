@@ -43,7 +43,7 @@ The server is built with [FastMCP](https://gofastmcp.com). Its `OAuthProxy` make
 
 Usage is logged per call (hashed member ID, tool, request shape, latency, errors, and whether the call was auto-confirmed), never message or search content. Each member's auto-confirm setting is stored in Postgres by Slack user ID.
 
-A sign-in unused for 90 days is ended: once a day the server revokes its Slack token and deletes the stored copy, as `disconnect` does. Both also delete the member's settings (auto-confirm), unless another of their sign-ins is still in use.
+A sign-in unused for 90 days is ended: once a day the server revokes its Slack token and deletes the stored copy, as `disconnect` does. Disconnecting also deletes the member's settings (auto-confirm); the daily sweep does so when it ends their last sign-in.
 
 ## Run it locally
 
