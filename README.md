@@ -1,12 +1,12 @@
 # movement-mcp
 
-The Public AI Movement MCP server. It lets a member's AI assistant, ideally running Public AI's own models such as Apertus, work in Public AI's Slack workspace **as that member**: sign in with Slack once, then search, read and post with confirmation.
+The Public AI Movement MCP: a member's AI assistant's way into the Public AI movement. Today it works in Public AI's Slack workspace **as that member**: sign in with Slack once, then search, read, post, write canvases, lists and to-dos, and start DMs, with confirmation. Later phases add the movement's memory (a mirror of public channels and summaries), publicai.network, Google Drive, Luma events and /progress ([plan and spec](https://claude.ai/artifact/NkwPSQPDtqUtBtD4g5jj3A)).
 
-**Status:** the first version (MVP, milestones M0–M2) at `https://mcp.publicai.network/mcp`.
+**Status, 22 December 2026:** live at `https://mcp.publicai.network/mcp`. The MVP (M0–M2) plus private channels and DMs (opt-in), uploads, scheduling, editing and deleting your own messages, canvases, lists, to-dos, DMs and group DMs, new channels, and auto-confirm.
 
 ## What it does
 
-Add `https://mcp.publicai.network/mcp` in any app that supports remote MCP servers and sign in with Slack. How to connect with Public AI's models: https://mcp.publicai.network. Your assistant then works in pubai as you, seeing only what you can see:
+Add `https://mcp.publicai.network/mcp` in any app that supports remote MCP servers and sign in with Slack ([how to connect](https://mcp.publicai.network)). Your assistant then works in pubai as you, seeing only what you can see:
 
 | Tool | What it does |
 |---|---|
@@ -16,7 +16,10 @@ Add `https://mcp.publicai.network/mcp` in any app that supports remote MCP serve
 | Slack's upload tools | Upload a file to a channel as you, **after you confirm** |
 | Slack's other read tools | Open shared files, read canvases, lists and to-dos, search files and emoji: any tool Slack marks read-only |
 | `slack_send_message_draft` | Put a draft in your Slack composer; you send it |
-| Canvas, list and to-do writes; new channels, DMs and group DMs | Slack's own write tools, **after you confirm** |
+| `slack_create_canvas`, `slack_update_canvas`, `slack_create_todo`, `slack_update_todo`, `slack_create_list`, `slack_update_list`, `slack_add_list_record`, `slack_update_list_record`, `slack_add_list_comment`, `slack_update_list_comment` | Write canvases, to-dos and lists (Slack's own tools), **after you confirm** |
+| `slack_open_conversation` | Open a DM or group DM (up to 8 people) and return its ID; posts nothing ([ours](src/movement_mcp/tools/conversations.py): Slack's MCP has no such tool) |
+| `slack_create_channel` | Create a channel as you, **after you confirm** (private ones need the private permission) |
+| `slack_search_public_and_private`, `slack_list_user_channels` | Search and list private channels, DMs and group DMs too, for members who granted the private permissions |
 | `slack_edit_message`, `slack_delete_message` | Edit or delete **your own** messages, **after you confirm** (you see the current text first) |
 | `find_channels` | Which channels belong to a project, chapter, topic or event ([registry/channels.yaml](registry/channels.yaml)) |
 | `auto_confirm` | Turn auto-confirm on or off for yourself: posts and changes go ahead without the confirmation question. Off by default; turning it on asks you first; deleting a message always asks |
@@ -35,7 +38,15 @@ Which apps can post (technical notes on the confirmation question):
 
 Other apps that don't show the question: on the older MCP protocol the post stops after 30 seconds (`CONFIRM_TIMEOUT_SECONDS`) with "nothing was posted". On the 2026-07-28 protocol the app holds the question, so the server can't stop it sooner; nothing is posted either way. Confirmation is skipped only for a member who has turned on auto-confirm, and never for deleting a message.
 
-Private channels, DMs and group DMs are optional: Slack's sign-in screen shows them as tick-boxes, which start ticked; a member who unticks them keeps to public channels (#24). Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
+Private channels, DMs and group DMs are optional: Slack's sign-in screen lists them under *Edit permissions* as tick-boxes a member can untick (#24). Whether they're granted when the panel is never opened is being checked (#48). Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
+
+## Apps and models (tested 22 December 2026)
+
+- **Sign-in.** Claude Code and claude.ai sign in directly. Zed's and LM Studio's built-in sign-ins don't complete yet (#45); both work through the helper `npx -y mcp-remote https://mcp.publicai.network/mcp`.
+- **Context.** The tool list is about 19,000 tokens, so a local model needs a context of at least 32k (LM Studio's default 8k fails).
+- **Models.** The model must be able to call tools. Through Public AI's API (`https://api.publicai.co/v1`, OpenAI-compatible), `aisingapore/Qwen-SEA-LION-v5-27B` works end to end. Apertus 1.5 picks the right tools but its calls arrive as text there (#47); through the Swiss AI / CSCS endpoint it works. Apertus 8B run locally in LM Studio wrote fake tool calls.
+- **Public AI Chat** (chat.publicai.co) can't add MCP servers for members yet; its administrators could (#49).
+- **Jan** connected for one member with the full address ending in `/mcp`.
 
 ## How it works
 
@@ -61,7 +72,9 @@ The MCP endpoint is `http://127.0.0.1:8000/mcp`; `/health` answers `{"ok": true}
 
 It runs at `https://mcp.publicai.network` on DigitalOcean App Platform (Frankfurt), built from the `Dockerfile` on every push to `main`. [.do/app.yaml](.do/app.yaml) is an export of the live config; the control panel is where it is actually set. Secrets are set there too, never in the repo.
 
-Sign-ins live in the attached Managed Postgres, so deploys don't sign anyone out.
+Sign-ins live in the attached Managed Postgres, so deploys don't sign anyone out. Schema changes are numbered migrations in [src/movement_mcp/migrations.py](src/movement_mcp/migrations.py), applied at startup.
+
+The Slack app's permissions are in [slack/manifest.yaml](slack/manifest.yaml); a test checks they match the code. Changing them means updating the app's manifest in Slack and reinstalling it, with token rotation and PKCE left off. Slack tools the server hides are logged by name (`Slack tools hidden: …`), so new ones can be reviewed.
 
 **Usage report.** Only the app can reach the database, so run it from the app's Console tab in the control panel: `/app/.venv/bin/python -m movement_mcp.report` (options: `--days 7`, `--feedback 20`). It is read-only and prints calls per day, active members (counts only), top tools, errors, rate-limit hits and recent feedback. Locally, `uv run --env-file .env python -m movement_mcp.report`.
 
