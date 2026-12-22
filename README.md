@@ -17,6 +17,7 @@ Add `https://mcp.publicai.network/mcp` as a connector in your AI app and sign in
 | `find_channels` | Which channels belong to a project, chapter, topic or event ([registry/channels.yaml](registry/channels.yaml)) |
 | `feedback` | Tell the maintainers what it couldn't do |
 | `disconnect` | Revoke the server's access to your Slack and delete your stored token |
+| `what_can_you_do` | A short tour of what the server can do for you, built from the tools you actually have |
 | `whoami` | Who you're signed in as |
 
 Which apps can post:
