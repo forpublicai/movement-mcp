@@ -23,12 +23,15 @@ def _get(app, path):
     return asyncio.run(run())
 
 
-def test_home_page_explains_and_links_add_to_claude(monkeypatch):
+def test_home_page_points_to_public_ai_models_not_other_services(monkeypatch):
     r = _get(_app(monkeypatch), "/")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
-    assert "connectorName=Public%20AI%20Slack" in r.text
-    assert "connectorUrl=https%3A%2F%2Fmcp.publicai.network%2Fmcp" in r.text
+    assert "https://mcp.publicai.network/mcp" in r.text
+    assert "https://api.publicai.co/v1" in r.text and "Apertus" in r.text
     assert "always after you confirm" in r.text
+    assert "start ticked" in r.text
+    for other in ("Claude", "ChatGPT", "claude.ai", "OpenAI's", "Cursor"):
+        assert other not in r.text
 
 
 def test_static_files_and_no_path_escape(monkeypatch):
