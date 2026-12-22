@@ -16,10 +16,22 @@ Add `https://mcp.publicai.network/mcp` as a connector in your AI app and sign in
 | Slack's upload tools | Upload a file to a channel as you, **after you confirm** |
 | Slack's other read tools | Open shared files, read canvases, lists and to-dos, search files and emoji: any tool Slack marks read-only |
 | `slack_send_message_draft` | Put a draft in your Slack composer; you send it |
+| `slack_edit_message`, `slack_delete_message` | Edit or delete **your own** messages, **after you confirm** (you see the current text first) |
 | `find_channels` | Which channels belong to a project, chapter, topic or event ([registry/channels.yaml](registry/channels.yaml)) |
 | `feedback` | Tell the maintainers what it couldn't do |
 | `disconnect` | Revoke the server's access to your Slack and delete your stored token |
+| `what_can_you_do` | A short tour of what the server can do for you, built from the tools you actually have |
 | `whoami` | Who you're signed in as |
+
+Which apps can post:
+
+| App | Posting |
+|---|---|
+| Claude chat (claude.ai, desktop, mobile), Claude Code | Yes: the app shows the confirmation question |
+| ChatGPT | Yes: its own approval prompt asks you instead |
+| Cowork | No: it receives the question but doesn't show it ([anthropics/claude-ai-mcp#1046](https://github.com/anthropics/claude-ai-mcp/issues/1046)). The server refuses posts from Cowork at once with "nothing was posted"; drafts still work |
+
+Other apps that don't show the question: on the older MCP protocol the post stops after 30 seconds (`CONFIRM_TIMEOUT_SECONDS`) with "nothing was posted". On the 2026-07-28 protocol the app holds the question, so the server can't stop it sooner; nothing is posted either way. Confirmation is never skipped.
 
 Private channels and DMs are not included. Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
 

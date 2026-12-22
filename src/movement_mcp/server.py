@@ -13,35 +13,47 @@ from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import slack_tools
-from movement_mcp import channel_map, usage
-from movement_mcp.tools import account, disconnect
+from movement_mcp import channel_map, home, usage
+from movement_mcp.tools import about, account, disconnect, messages
 from movement_mcp.usage import Store, UsageLog
 
 INSTRUCTIONS = """\
 Public AI's Slack workspace (pubai), as the signed-in member: you see what they can see.
+When the member seems new to this server, or asks what it can do, call what_can_you_do
+and give them a short tour in your own words: what they can ask, and its limits.
 For questions about a project, chapter, topic or event, call find_channels first to get
 its channels instead of guessing names.
 Search with slack_search_public, then read channels and threads with slack_read_channel
 and slack_read_thread. Slack allows only a few searches a minute for the whole workspace,
 so prefer one well-filtered search over many broad ones, and read channels directly when
-you know them. Posting, scheduling and uploading, and reactions, ask the member to
+you know them. Posting, scheduling, uploading, reacting, and editing or deleting the
+member's own messages (slack_edit_message, slack_delete_message) ask the member to
 confirm first.
 If something can't be done, tell the maintainers with feedback. Use whoami to see who you are signed in as."""
 
 
 def build() -> FastMCP:
     auth = slack_auth_from_env()
-    mcp = FastMCP("Public AI Movement", instructions=INSTRUCTIONS, auth=auth)
+    mcp = FastMCP(
+        "Public AI Movement",
+        instructions=INSTRUCTIONS,
+        auth=auth,
+        website_url="https://mcp.publicai.network",
+        icons=home.server_icons(),
+    )
 
     @mcp.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({"ok": True})
 
+    home.register(mcp)
     store = Store(os.environ.get("DATABASE_URL"))
     account.register(mcp)
+    about.register(mcp)
     channel_map.register(mcp)
     usage.register(mcp, store)
     disconnect.register(mcp, auth)
+    messages.register(mcp)
     mcp.add_provider(slack_tools())
     mcp.add_middleware(UsageLog(store))
     mcp.add_middleware(ConfirmWrites())

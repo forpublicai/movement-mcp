@@ -12,10 +12,25 @@ A client that can't show the question (ChatGPT, which doesn't implement
 elicitation) is not blocked: its own approval prompt runs before any tool not
 marked read-only, so the member is still asked, by the client. Drafts need no
 confirmation: a draft only appears in the member's own Slack composer.
+
+Some apps advertise elicitation but never show the question, and the call hangs
+until the app gives up (Cowork: about 180 s, anthropics/claude-ai-mcp#1046). The
+server can't make the question appear, so it fails fast and says nothing was posted:
+
+- Cowork (client version "(remote_cowork)" or header x-anthropic-client: Cowork) is
+  refused at once, before any question. This depends on how Cowork identifies
+  itself; if that changes, the call hangs again, but still posts nothing.
+- Older clients: an unanswered ctx.elicit stops after CONFIRM_TIMEOUT_SECONDS
+  (default 30).
+- 2026-07-28 clients: the server can't time out (the client holds the question);
+  a "cancel" answer gets a message saying the question may not have been shown.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import os
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -23,6 +38,7 @@ from pydantic import BaseModel, Field
 import mcp.types as mcp_types
 from fastmcp.exceptions import ToolError
 from fastmcp.server.context import Context
+from fastmcp.server.dependencies import get_http_headers
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
@@ -32,13 +48,36 @@ CONFIRM_TOOLS = frozenset(
         "slack_send_message",
         "slack_add_reaction",
         "slack_schedule_message",
+        "slack_edit_message",
+        "slack_delete_message",
         # Uploads (#26): both steps ask until we see which one shares the file.
         "slack_get_file_upload_url",
         "slack_complete_file_upload",
     }
 )
+# Tools whose question also shows the message's current text.
+SHOW_CURRENT = frozenset({"slack_edit_message", "slack_delete_message"})
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
+CONFIRM_TIMEOUT = float(os.environ.get("CONFIRM_TIMEOUT_SECONDS", "30"))
+_INSTEAD = (
+    "Post from Claude chat or Claude Code instead, or ask for a Slack draft "
+    "(slack_send_message_draft)."
+)
+NOT_ANSWERED = (
+    "Not sent: the confirmation question got no answer, so nothing was posted. "
+    "This app may not show confirmation questions. " + _INSTEAD
+)
+CANNOT_ASK = (
+    "Not sent: this app (Cowork) doesn't show confirmation questions, so nothing "
+    "was posted. " + _INSTEAD
+)
+CANCELLED = (
+    "Not sent: the confirmation was cancelled, so nothing was posted. If you saw no "
+    "question, this app may not show them. " + _INSTEAD
+)
+
+log = logging.getLogger("movement_mcp.confirm")
 
 
 def describe(tool: str, args: dict[str, Any]) -> str:
@@ -49,6 +88,8 @@ def describe(tool: str, args: dict[str, Any]) -> str:
         "slack_schedule_message": "Schedule this message to post in Slack as you, later?",
         "slack_get_file_upload_url": "Start uploading this file to Slack as you?",
         "slack_complete_file_upload": "Share this uploaded file in Slack as you?",
+        "slack_edit_message": "Edit this message of yours in Slack?",
+        "slack_delete_message": "Delete this message of yours in Slack? This can't be undone.",
     }.get(tool, f"Run {tool} in Slack as you?")
     lines = [action]
     for key, value in args.items():
@@ -79,6 +120,18 @@ def _accepted(result: Any) -> bool:
     return getattr(result, "action", None) == "accept" and content.get("confirm") is True
 
 
+async def _current_text_line(args: dict[str, Any]) -> str:
+    from movement_mcp.tools.messages import current_text
+
+    try:
+        text = await current_text(str(args.get("channel_id", "")), str(args.get("message_ts", "")))
+    except Exception:
+        text = None
+    if text is None:
+        return "Current text: (couldn't be read)"
+    return f"Current text: {text if len(text) <= 1500 else text[:1500] + '…'}"
+
+
 def _is_modern(ctx: Context) -> bool:
     rc = ctx.request_context
     return rc is not None and rc.protocol_version in MODERN_PROTOCOL_VERSIONS
@@ -90,13 +143,33 @@ def _client_can_ask(ctx: Context) -> bool:
     return getattr(capabilities, "elicitation", None) is not None
 
 
+def _client_name(ctx: Context) -> str:
+    params = getattr(ctx.session, "client_params", None)
+    info = getattr(params, "client_info", None)
+    return f"{getattr(info, 'name', '?')} {getattr(info, 'version', '')}".strip()
+
+
+def _shows_no_questions(ctx: Context) -> bool:
+    """Cowork, which drops the question (anthropics/claude-ai-mcp#1046)."""
+    if "remote_cowork" in _client_name(ctx).lower():
+        return True
+    return get_http_headers().get("x-anthropic-client", "").lower() == "cowork"
+
+
 class ConfirmWrites(Middleware):
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         tool = context.message.name
         if tool not in CONFIRM_TOOLS:
             return await call_next(context)
         ctx = context.fastmcp_context
-        message = describe(tool, context.message.arguments or {})
+        args = context.message.arguments or {}
+        message = describe(tool, args)
+        if tool in SHOW_CURRENT:
+            message += "\n" + await _current_text_line(args)
+
+        if _shows_no_questions(ctx):
+            log.warning("refused %s: client can't show questions; client: %s", tool, _client_name(ctx))
+            raise ToolError(CANNOT_ASK)
 
         if _is_modern(ctx):
             answers = ctx.input_responses or {}
@@ -104,14 +177,22 @@ class ConfirmWrites(Middleware):
                 return InputRequiredToolResult(
                     mcp_types.InputRequiredResult(input_requests={REQUEST_KEY: _question(message)})
                 )
-            if not _accepted(answers[REQUEST_KEY]):
+            answer = answers[REQUEST_KEY]
+            if not _accepted(answer):
+                if getattr(answer, "action", None) == "cancel":
+                    log.warning("confirmation cancelled; client: %s", _client_name(ctx))
+                    raise ToolError(CANCELLED)
                 raise ToolError(NOT_CONFIRMED)
             return await call_next(context)
 
         if not _client_can_ask(ctx):
             # Rely on the client's own approval prompt for write tools.
             return await call_next(context)
-        answer = await ctx.elicit(message, Confirmation)
+        try:
+            answer = await asyncio.wait_for(ctx.elicit(message, Confirmation), CONFIRM_TIMEOUT)
+        except asyncio.TimeoutError:
+            log.warning("confirmation unanswered after %ss; client: %s", CONFIRM_TIMEOUT, _client_name(ctx))
+            raise ToolError(NOT_ANSWERED)
         if getattr(answer, "action", None) != "accept" or answer.data.confirm is not True:
             raise ToolError(NOT_CONFIRMED)
         return await call_next(context)
