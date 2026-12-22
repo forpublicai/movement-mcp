@@ -28,30 +28,9 @@ from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_access_token
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
-log = logging.getLogger("movement_mcp.usage")
+from movement_mcp.migrations import migrate
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS usage_log (
-    at          timestamptz NOT NULL DEFAULT now(),
-    member      text NOT NULL,
-    tool        text NOT NULL,
-    shape       jsonb NOT NULL,
-    latency_ms  integer NOT NULL,
-    ok          boolean NOT NULL,
-    error       text,
-    rate_limited boolean NOT NULL DEFAULT false
-);
-CREATE TABLE IF NOT EXISTS feedback (
-    at      timestamptz NOT NULL DEFAULT now(),
-    member  text NOT NULL,
-    text    text NOT NULL
-);
-CREATE TABLE IF NOT EXISTS member_settings (
-    member        text PRIMARY KEY,
-    auto_confirm  boolean NOT NULL DEFAULT false,
-    updated_at    timestamptz NOT NULL DEFAULT now()
-);
-"""
+log = logging.getLogger("movement_mcp.usage")
 
 # Argument names whose values describe the request's shape, not its content.
 SHAPE_VALUES = {"limit", "cursor", "after", "before", "sort"}
@@ -108,8 +87,12 @@ class Store:
         if self._pool is None:
             self._pool = await asyncpg.create_pool(self.url, min_size=1, max_size=3)
             async with self._pool.acquire() as conn:
-                await conn.execute(SCHEMA)
+                await migrate(conn)
         return self._pool
+
+    async def open(self) -> None:
+        """Connect and apply pending migrations; called at startup."""
+        await self._get_pool()
 
     async def log_call(self, **row: Any) -> None:
         pool = await self._get_pool()

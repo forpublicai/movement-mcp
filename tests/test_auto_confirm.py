@@ -210,23 +210,20 @@ def test_setting_and_flag_are_stored_in_postgres():
     async def yes(message, response_type, params, context):
         return ElicitResult(action="accept", content={"confirm": True})
 
-    async def run():
-        conn = await asyncpg.connect(DB)
-        await conn.execute(
-            "DROP TABLE IF EXISTS usage_log; DROP TABLE IF EXISTS feedback;"
-            " DROP TABLE IF EXISTS member_settings"
-        )
-        await conn.close()
+    from conftest import fresh_database
 
-        store = Store(DB)
+    db = fresh_database("auto_confirm_test")
+
+    async def run():
+        store = Store(db)
         async with Client(_server(store, []), elicitation_handler=yes) as c:
             await c.call_tool("auto_confirm", {"on": True})
             await c.call_tool("slack_send_message", {"channel_id": "C1", "message": "hello"})
-        on_in_fresh_store = await Store(DB).get_auto_confirm("U_TEST_A")
+        on_in_fresh_store = await Store(db).get_auto_confirm("U_TEST_A")
         async with Client(_server(store, []), elicitation_handler=yes) as c:
             await c.call_tool("auto_confirm", {"on": False})
 
-        conn = await asyncpg.connect(DB)
+        conn = await asyncpg.connect(db)
         settings = await conn.fetch("SELECT member, auto_confirm FROM member_settings")
         calls = await conn.fetch("SELECT tool, shape::text AS shape FROM usage_log ORDER BY at")
         await conn.close()
