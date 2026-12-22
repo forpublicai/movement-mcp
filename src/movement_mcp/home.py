@@ -17,7 +17,7 @@ from starlette.responses import FileResponse, HTMLResponse, Response
 
 STATIC = Path(__file__).resolve().parents[2] / "static"
 MCP_URL = "https://mcp.publicai.network/mcp"
-NAME = "Public AI Slack"
+NAME = "Public AI Movement"
 API_URL = "https://api.publicai.co/v1"
 PLATFORM = "https://platform.publicai.co"
 REPO = "https://github.com/forpublicai/movement-mcp"
@@ -33,7 +33,7 @@ PAGE = f"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{NAME}: the Public AI Movement MCP</title>
+<title>{NAME} MCP</title>
 <link rel="icon" href="/favicon.ico">
 <style>
   :root {{ --red: #ef3c24; --ink: #2b2622; --soft: #6b625a; --paper: #f7f3ec; --line: #e4ddd2; }}
@@ -62,8 +62,9 @@ PAGE = f"""<!doctype html>
 <main>
 <img class="logo" src="/static/logo-wordmark.png" alt="Public AI">
 <h1>{NAME}</h1>
-<p class="lede">Your AI assistant in Public AI's Slack, as you. It sees only what you can see, and asks
-before it posts.</p>
+<p class="lede">Your AI assistant's way into the Public AI movement. Today it works in Public AI's Slack
+as you: it sees only what you can see, and asks before it posts. Next: the movement's memory, Drive,
+events and /progress.</p>
 
 <h2>Connect</h2>
 <ol>
