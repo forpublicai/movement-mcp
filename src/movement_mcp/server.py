@@ -17,7 +17,7 @@ from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import slack_tools
 from movement_mcp import channel_map, home, idle, usage
-from movement_mcp.tools import about, account, disconnect, messages
+from movement_mcp.tools import about, account, auto_confirm, disconnect, messages
 from movement_mcp.usage import Store, UsageLog
 
 INSTRUCTIONS = """\
@@ -31,7 +31,9 @@ and slack_read_thread. Slack allows only a few searches a minute for the whole w
 so prefer one well-filtered search over many broad ones, and read channels directly when
 you know them. Posting, scheduling, uploading, reacting, and editing or deleting the
 member's own messages (slack_edit_message, slack_delete_message) ask the member to
-confirm first.
+confirm first. A member can turn that question off for themselves with auto_confirm
+(off by default; turning it on asks them, turning it off doesn't); deleting still asks.
+Only turn it on when the member asks you to.
 If something can't be done, tell the maintainers with feedback. Use whoami to see who you are signed in as."""
 
 
@@ -43,7 +45,7 @@ def build() -> FastMCP:
     async def startup(server: FastMCP):
         # Migrations run before the server takes traffic; a failure stops startup.
         await store.open()
-        sweeper = asyncio.create_task(idle.sweep_daily(auth, store._get_pool)) if store.url else None
+        sweeper = asyncio.create_task(idle.sweep_daily(auth, store)) if store.url else None
         try:
             yield {}
         finally:
@@ -67,15 +69,16 @@ def build() -> FastMCP:
 
     home.register(mcp)
     account.register(mcp)
+    auto_confirm.register(mcp, store)
     about.register(mcp)
     channel_map.register(mcp)
     usage.register(mcp, store)
-    disconnect.register(mcp, auth)
+    disconnect.register(mcp, auth, store)
     messages.register(mcp)
     mcp.add_provider(slack_tools())
     mcp.add_middleware(UsageLog(store))
-    mcp.add_middleware(idle.GrantSeen(auth, store._get_pool))
-    mcp.add_middleware(ConfirmWrites())
+    mcp.add_middleware(idle.GrantSeen(auth, store))
+    mcp.add_middleware(ConfirmWrites(store))
     mcp.add_middleware(SearchLimit())
     # About 20k tokens: under Claude Code's ~25k-token cap per tool result. Slack's own
     # tools take limit and cursor arguments for paging; this is the safety net.

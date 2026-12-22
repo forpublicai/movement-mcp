@@ -41,11 +41,19 @@ USER_SCOPES = [
     "lists:read",
     "todos:read",
     "emoji:read",
+    # Added 2026-12-22 (owner): start DMs and group DMs (#36); write canvases, lists and
+    # to-dos, and create public channels (#37). Every write asks the member first.
+    "im:write",
+    "mpim:write",
+    "channels:write",
+    "canvases:write",
+    "lists:write",
+    "todos:write",
 ]
 
-# Private channels and DMs (#24), opt-in: oauth_config.scopes.user_optional in the
-# manifest. How a member opts in (Slack's optional scopes, or a second sign-in
-# address) is settled by a live test; until then no sign-in asks for these.
+# Private channels and DMs (#24): oauth_config.scopes.user_optional in the manifest.
+# Every sign-in asks for them and Slack shows each as a tick-box the member can untick
+# (owner, 2026-12-22: one address, explained). They start ticked, so the page at / says so.
 PRIVATE_SCOPES = [
     "search:read.private",
     "search:read.im",
@@ -56,6 +64,7 @@ PRIVATE_SCOPES = [
     "im:read",
     "mpim:history",
     "mpim:read",
+    "groups:write",
 ]
 
 # The app's own bot token, for the mirror of public channels (#16). Unused until then.
@@ -161,5 +170,5 @@ def slack_auth_from_env() -> OAuthProxy:
         forward_resource=False,
         # OAuthProxy would send scopes space-separated; Slack documents commas.
         # Plain `scope` works for v2_user (checked in the M0 spike).
-        extra_authorize_params={"scope": ",".join(USER_SCOPES)},
+        extra_authorize_params={"scope": ",".join(USER_SCOPES + PRIVATE_SCOPES)},
     )

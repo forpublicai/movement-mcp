@@ -51,7 +51,7 @@ def _fake_slack() -> FastMCP:
         return "scheduled"
 
     @fake.tool
-    def slack_create_canvas(title: str) -> str:
+    def slack_invite_to_channel(title: str) -> str:
         return "created"
 
     return fake
@@ -63,14 +63,14 @@ def test_read_only_tools_and_listed_writes_pass_other_writes_dont():
             listed = {t.name for t in await client.list_tools()}
             found = await client.call_tool_mcp("slack_read_canvas", {"canvas_id": "F1"})
             with pytest.raises(ValueError, match="not available"):
-                await client.call_tool_mcp("slack_create_canvas", {"title": "x"})
+                await client.call_tool_mcp("slack_invite_to_channel", {"title": "x"})
         return listed, found
 
     listed, found = asyncio.run(run())
     # Read-only by Slack's own label; schedule is on the write list (behind confirmation).
     assert listed == {"slack_read_canvas", "slack_schedule_message"}
     assert "canvas F1" in str(found.content)
-    assert "slack_create_canvas" not in WRITE_TOOLS
+    assert "slack_invite_to_channel" not in WRITE_TOOLS
 
 
 def test_search_cap_and_slow_down_message():
@@ -100,3 +100,19 @@ def test_search_cap_and_slow_down_message():
                 await c.call_tool("slack_read_channel", {"channel_id": "C1"})
 
     asyncio.run(run())
+
+
+def test_hidden_slack_tools_are_logged_by_name_once(caplog):
+    from movement_mcp import slack_proxy
+
+    slack_proxy._hidden_logged.clear()
+
+    async def run():
+        async with SlackClient(_fake_slack()) as client:
+            await client.list_tools()
+            await client.list_tools()
+
+    with caplog.at_level("WARNING", logger="movement_mcp.slack_proxy"):
+        asyncio.run(run())
+    lines = [r.getMessage() for r in caplog.records if "tools hidden" in r.getMessage()]
+    assert lines == ["Slack tools hidden: slack_invite_to_channel"]

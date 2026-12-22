@@ -8,6 +8,7 @@ own access token to Slack.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastmcp import Client
@@ -29,6 +30,11 @@ WRITE_TOOLS = frozenset(
         # File uploads (#26); names from Slack's MCP docs, to confirm in tools/list.
         "slack_get_file_upload_url",
         "slack_complete_file_upload",
+        # Canvases and to-dos (#37); names from Slack's own tool descriptions. Other write
+        # tools (lists, new channels and DMs) are found by name in the "hidden" log below.
+        "slack_create_canvas",
+        "slack_update_canvas",
+        "slack_update_todo",
     }
 )
 # Never let through, even if Slack calls them read-only.
@@ -36,6 +42,10 @@ BLOCKED_TOOLS = frozenset()
 
 # Read-only tools seen in Slack's tool list; calls are checked against it.
 _read_only_seen: set[str] = set()
+# Slack tools we hide, logged by name once each so new write tools can be reviewed.
+_hidden_logged: set[str] = set()
+
+log = logging.getLogger("movement_mcp.slack_proxy")
 
 
 def _is_read_only(tool: Any) -> bool:
@@ -56,6 +66,10 @@ class SlackClient(Client):
         tools = await super().list_tools(*args, **kwargs)
         kept = [t for t in tools if allowed(t)]
         _read_only_seen.update(t.name for t in kept if _is_read_only(t))
+        hidden = {t.name for t in tools} - {t.name for t in kept} - _hidden_logged
+        if hidden:
+            log.warning("Slack tools hidden: %s", ", ".join(sorted(hidden)))
+            _hidden_logged.update(hidden)
         return kept
 
     async def call_tool_mcp(self, name: str, *args: Any, **kwargs: Any):

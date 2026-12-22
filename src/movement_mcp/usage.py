@@ -2,10 +2,14 @@
 
 Per call we keep: time, a hashed member ID, the tool, the shape of the request
 (argument names, hashed channel and user IDs, limits), latency, and whether it failed or hit a Slack
-rate limit. Never search text or message content. Feedback text is the one place a
+rate limit, and whether the server's confirmation was skipped because the member
+turned on auto-confirm. Never search text or message content. Feedback text is the one place a
 member's words are kept, because they chose to send it.
 
-Without DATABASE_URL (local development) records go to the log instead.
+The member's own settings (auto-confirm) are kept here too, keyed by Slack user ID.
+
+Without DATABASE_URL (local development) records go to the log instead, and settings
+are kept in memory.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import json
 import logging
 import os
 import time
+from contextvars import ContextVar
 from typing import Any
 
 import asyncpg
@@ -44,6 +49,23 @@ def member_hash() -> str:
     return _hash((token.subject if token else None) or "unknown")
 
 
+def member_id() -> str | None:
+    """The caller's Slack user ID, from the verified token; None if not signed in."""
+    token = get_access_token()
+    return (token.subject if token else None) or None
+
+
+# Per-call flags that inner middleware (ConfirmWrites) sets for the usage log.
+_call_flags: ContextVar[dict[str, bool] | None] = ContextVar("movement_mcp_call_flags", default=None)
+
+
+def mark_auto_confirmed() -> None:
+    """Record, for this call's usage log row, that confirmation was skipped."""
+    flags = _call_flags.get()
+    if flags is not None:
+        flags["auto_confirmed"] = True
+
+
 def request_shape(args: dict[str, Any]) -> dict[str, Any]:
     shape: dict[str, Any] = {"args": sorted(args)}
     for name in SHAPE_VALUES & set(args):
@@ -57,6 +79,7 @@ class Store:
     def __init__(self, url: str | None):
         self.url = url
         self._pool: asyncpg.Pool | None = None
+        self._settings: dict[str, bool] = {}  # without a database
 
     async def _get_pool(self) -> asyncpg.Pool | None:
         if not self.url:
@@ -90,6 +113,34 @@ class Store:
             return
         await pool.execute("INSERT INTO feedback (member, text) VALUES ($1, $2)", member, text)
 
+    async def get_auto_confirm(self, member: str) -> bool:
+        pool = await self._get_pool()
+        if pool is None:
+            return self._settings.get(member, False)
+        value = await pool.fetchval(
+            "SELECT auto_confirm FROM member_settings WHERE member = $1", member
+        )
+        return value is True
+
+    async def set_auto_confirm(self, member: str, on: bool) -> None:
+        pool = await self._get_pool()
+        if pool is None:
+            self._settings[member] = on
+            return
+        await pool.execute(
+            "INSERT INTO member_settings (member, auto_confirm) VALUES ($1, $2)"
+            " ON CONFLICT (member) DO UPDATE SET auto_confirm = $2, updated_at = now()",
+            member, on,
+        )
+
+    async def forget_settings(self, member: str) -> None:
+        """Delete the member's settings (on disconnect, or when their sign-in idles out)."""
+        pool = await self._get_pool()
+        if pool is None:
+            self._settings.pop(member, None)
+            return
+        await pool.execute("DELETE FROM member_settings WHERE member = $1", member)
+
 
 class UsageLog(Middleware):
     def __init__(self, store: Store):
@@ -98,6 +149,8 @@ class UsageLog(Middleware):
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         started = time.monotonic()
         ok, error, detail = True, None, ""
+        flags: dict[str, bool] = {}
+        flags_token = _call_flags.set(flags)
         try:
             result = await call_next(context)
             if getattr(result, "is_error", False):
@@ -107,11 +160,15 @@ class UsageLog(Middleware):
             ok, error, detail = False, type(e).__name__, str(e)
             raise
         finally:
+            _call_flags.reset(flags_token)
+            shape = request_shape(context.message.arguments or {})
+            if flags.get("auto_confirmed"):
+                shape["auto_confirmed"] = True
             try:
                 await self.store.log_call(
                     member=member_hash(),
                     tool=context.message.name,
-                    shape=request_shape(context.message.arguments or {}),
+                    shape=shape,
                     latency_ms=int((time.monotonic() - started) * 1000),
                     ok=ok,
                     error=error,

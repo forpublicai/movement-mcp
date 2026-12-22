@@ -40,7 +40,7 @@ def auth(monkeypatch):
     return proxy
 
 
-async def _sign_in(auth, grant: str, slack_token: str) -> None:
+async def _sign_in(auth, grant: str, slack_token: str, slack_user: str | None = None) -> None:
     await auth._upstream_token_store.put(
         key=grant,
         value=UpstreamTokenSet(
@@ -53,6 +53,7 @@ async def _sign_in(auth, grant: str, slack_token: str) -> None:
             scope="search:read.public",
             client_id="client",
             created_at=time.time(),
+            raw_token_data={"user_id": slack_user} if slack_user else {},
         ),
         ttl=365 * 24 * 3600,
     )
@@ -78,10 +79,10 @@ def test_a_grant_idle_for_90_days_is_ended(auth):
         await _sign_in(auth, "grant-idle", "xoxp-idle")
         await _sign_in(auth, "grant-recent", "xoxp-recent")
         # The first sweep finds both sign-ins and starts their clocks.
-        first = await sweep(auth, pool, revoke=revoke)
+        first = await sweep(auth, store, revoke=revoke)
         await _age(pool, "grant-idle", 91)
         await _age(pool, "grant-recent", 89)
-        second = await sweep(auth, pool, revoke=revoke)
+        second = await sweep(auth, store, revoke=revoke)
         idle_left = await auth._upstream_token_store.get(key="grant-idle")
         recent_left = await auth._upstream_token_store.get(key="grant-recent")
         tracked = [r["grant_id"] for r in await pool.fetch("SELECT grant_id FROM grant_seen")]
@@ -113,10 +114,10 @@ def test_a_call_resets_the_clock(auth):
         store = Store(auth.test_url)
         pool = await store._get_pool()
         await _sign_in(auth, "grant-used", "xoxp-used")
-        await sweep(auth, pool, revoke=_no_revoke)
+        await sweep(auth, store, revoke=_no_revoke)
         await _age(pool, "grant-used", 91)
 
-        seen = GrantSeen(fake_auth, store._get_pool)
+        seen = GrantSeen(fake_auth, store)
         seen._bearer = lambda: "our-jwt"
         server = FastMCP("idle")
         server.add_middleware(seen)
@@ -127,7 +128,7 @@ def test_a_call_resets_the_clock(auth):
 
         async with Client(server) as c:
             await c.call_tool("whoami", {})
-        ended = await sweep(auth, pool, revoke=_no_revoke)
+        ended = await sweep(auth, store, revoke=_no_revoke)
         left = await auth._upstream_token_store.get(key="grant-used")
         await pool.close()
         return ended, left
@@ -149,12 +150,48 @@ def test_a_failed_slack_revoke_still_deletes_our_copy(auth):
         store = Store(auth.test_url)
         pool = await store._get_pool()
         await _sign_in(auth, "grant-idle", "xoxp-idle")
-        await sweep(auth, pool, revoke=failing_revoke)
+        await sweep(auth, store, revoke=failing_revoke)
         await _age(pool, "grant-idle", 91)
-        ended = await sweep(auth, pool, revoke=failing_revoke)
+        ended = await sweep(auth, store, revoke=failing_revoke)
         left = await auth._upstream_token_store.get(key="grant-idle")
         await pool.close()
         return ended, left
 
     ended, left = asyncio.run(run())
     assert ended == 1 and left is None
+
+
+def test_settings_go_with_a_members_last_sign_in(auth):
+    """U_A has a second sign-in still in use, so keeps settings; U_B had one, so loses them."""
+
+    class Mappings:
+        async def get(self, key):
+            return SimpleNamespace(upstream_token_id=key.removeprefix("jti-"))
+
+    fake_auth = SimpleNamespace(
+        jwt_issuer=SimpleNamespace(verify_token=lambda bearer: {"jti": "jti-" + bearer}),
+        _jti_mapping_store=Mappings(),
+    )
+
+    async def run():
+        store = Store(auth.test_url)
+        pool = await store._get_pool()
+        await _sign_in(auth, "a-claude", "xoxp-a1")
+        await _sign_in(auth, "a-chatgpt", "xoxp-a2")
+        await _sign_in(auth, "b-only", "xoxp-b", slack_user="U_B")  # never seen
+        seen = GrantSeen(fake_auth, store)
+        await seen.record("a-claude", "U_A")
+        await seen.record("a-chatgpt", "U_A")
+        await sweep(auth, store, revoke=_no_revoke)
+        await store.set_auto_confirm("U_A", True)
+        await store.set_auto_confirm("U_B", True)
+        await _age(pool, "a-chatgpt", 91)
+        await _age(pool, "b-only", 91)
+        ended = await sweep(auth, store, revoke=_no_revoke)
+        settings = {r["member"] for r in await pool.fetch("SELECT member FROM member_settings")}
+        await pool.close()
+        return ended, settings
+
+    ended, settings = asyncio.run(run())
+    assert ended == 2
+    assert settings == {"U_A"}

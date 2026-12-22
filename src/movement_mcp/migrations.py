@@ -18,7 +18,7 @@ import asyncpg
 MIGRATIONS: list[tuple[int, str, str]] = [
     (
         1,
-        "usage log and feedback",
+        "usage log, feedback, member settings",
         """
         CREATE TABLE IF NOT EXISTS usage_log (
             at          timestamptz NOT NULL DEFAULT now(),
@@ -35,16 +35,23 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             member  text NOT NULL,
             text    text NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS member_settings (
+            member        text PRIMARY KEY,
+            auto_confirm  boolean NOT NULL DEFAULT false,
+            updated_at    timestamptz NOT NULL DEFAULT now()
+        );
         """,
     ),
     (
         2,
         "last use of each sign-in",
         # One row per grant (a member's sign-in from one AI app), keyed by
-        # OAuthProxy's upstream token ID. No member ID: the grant is what gets ended.
+        # OAuthProxy's upstream token ID. member is the Slack user ID, as in
+        # member_settings, so ending a member's last grant can delete their settings.
         """
         CREATE TABLE grant_seen (
             grant_id    text PRIMARY KEY,
+            member      text,
             last_seen   timestamptz NOT NULL DEFAULT now()
         );
         """,
