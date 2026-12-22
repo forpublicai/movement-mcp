@@ -20,6 +20,10 @@ SLACK_MCP_URL = "https://mcp.slack.com/mcp"
 ALLOWED_TOOLS = frozenset(
     {
         "slack_search_public",
+        # Private channels and DMs (#24). Slack lists it only for tokens holding the
+        # private scopes, so members who didn't opt in never see it. The name is from
+        # a third-party catalogue; confirm against tools/list after the scope change.
+        "slack_search_public_and_private",
         "slack_search_channels",
         "slack_search_users",
         "slack_read_channel",

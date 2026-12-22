@@ -16,9 +16,13 @@ def test_shape_keeps_channel_and_limit_but_not_text():
     shape = request_shape(
         {"query": "secret plans", "channel_id": "C123", "limit": 20, "cursor": "abc"}
     )
-    assert shape == {"args": ["channel_id", "cursor", "limit", "query"],
-                     "channel_id": "C123", "limit": 20, "cursor": True}
+    assert shape["args"] == ["channel_id", "cursor", "limit", "query"]
+    assert shape["limit"] == 20 and shape["cursor"] is True
     assert "secret plans" not in str(shape)
+    # Channel IDs are hashed: private channels and DMs can't be told apart by ID.
+    assert "C123" not in str(shape) and len(shape["channel_id"]) == 16
+    assert request_shape({"channel_id": "C123"})["channel_id"] == shape["channel_id"]
+    assert "U999" not in str(request_shape({"channel_id": "U999"}))
 
 
 @pytest.mark.skipif(not DB, reason="set TEST_DATABASE_URL to run")

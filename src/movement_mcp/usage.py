@@ -1,7 +1,7 @@
 """The usage log and the feedback box, in Postgres.
 
 Per call we keep: time, a hashed member ID, the tool, the shape of the request
-(argument names, channel IDs, limits), latency, and whether it failed or hit a Slack
+(argument names, hashed channel and user IDs, limits), latency, and whether it failed or hit a Slack
 rate limit. Never search text or message content. Feedback text is the one place a
 member's words are kept, because they chose to send it.
 
@@ -44,20 +44,28 @@ CREATE TABLE IF NOT EXISTS feedback (
 """
 
 # Argument names whose values describe the request's shape, not its content.
-SHAPE_VALUES = {"channel_id", "channel", "limit", "cursor", "after", "before", "sort"}
+SHAPE_VALUES = {"limit", "cursor", "after", "before", "sort"}
+# Conversation IDs are kept only hashed: a private channel's ID looks like a public
+# one's, and a DM can be addressed by a user ID, so no ID is safe to store as is.
+HASHED_VALUES = {"channel_id", "channel", "user_id", "user"}
+
+
+def _hash(value: str) -> str:
+    key = (os.environ.get("TOKEN_ENCRYPTION_KEY") or os.environ.get("JWT_SIGNING_KEY") or "").encode()
+    return hmac.new(key, value.encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def member_hash() -> str:
     token = get_access_token()
-    member = (token.subject if token else None) or "unknown"
-    key = (os.environ.get("TOKEN_ENCRYPTION_KEY") or os.environ.get("JWT_SIGNING_KEY") or "").encode()
-    return hmac.new(key, member.encode(), hashlib.sha256).hexdigest()[:16]
+    return _hash((token.subject if token else None) or "unknown")
 
 
 def request_shape(args: dict[str, Any]) -> dict[str, Any]:
     shape: dict[str, Any] = {"args": sorted(args)}
     for name in SHAPE_VALUES & set(args):
         shape[name] = args[name] if name != "cursor" else bool(args[name])
+    for name in HASHED_VALUES & set(args):
+        shape[name] = _hash(str(args[name]))
     return shape
 
 
