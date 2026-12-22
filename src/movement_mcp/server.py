@@ -13,7 +13,7 @@ from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import ALLOWED_TOOLS, slack_tools
-from movement_mcp import channel_map, usage
+from movement_mcp import channel_map, home, usage
 from movement_mcp.tools import about, account, disconnect
 from movement_mcp.usage import Store, UsageLog
 
@@ -32,12 +32,19 @@ If something can't be done, tell the maintainers with feedback. Use whoami to se
 
 def build() -> FastMCP:
     auth = slack_auth_from_env()
-    mcp = FastMCP("Public AI Movement", instructions=INSTRUCTIONS, auth=auth)
+    mcp = FastMCP(
+        "Public AI Movement",
+        instructions=INSTRUCTIONS,
+        auth=auth,
+        website_url="https://mcp.publicai.network",
+        icons=home.server_icons(),
+    )
 
     @mcp.custom_route("/health", methods=["GET"])
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({"ok": True})
 
+    home.register(mcp)
     store = Store(os.environ.get("DATABASE_URL"))
     account.register(mcp)
     about.register(mcp)
