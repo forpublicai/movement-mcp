@@ -14,10 +14,14 @@ HOW_TO = "https://mcp.publicai.network"
 GROUPS = [
     ("Find things", ["find_channels", "slack_search_public", "slack_search_public_and_private",
                      "slack_search_channels", "slack_search_users"]),
-    ("Read", ["slack_read_channel", "slack_read_thread", "slack_get_reactions"]),
+    ("Read", ["slack_read_channel", "slack_read_thread", "slack_get_reactions",
+              "slack_read_file", "slack_read_canvas", "slack_read_list",
+              "slack_read_list_comments", "slack_list_todos", "slack_search_emojis"]),
     ("Post and change (always asks you first)", ["slack_send_message", "slack_add_reaction",
                                                  "slack_edit_message", "slack_delete_message",
-                                                 "slack_schedule_message"]),
+                                                 "slack_schedule_message",
+                                                 "slack_get_file_upload_url",
+                                                 "slack_complete_file_upload"]),
     ("Drafts (you send them yourself)", ["slack_send_message_draft"]),
     ("Your account", ["whoami", "feedback", "disconnect", "what_can_you_do"]),
 ]
@@ -25,7 +29,7 @@ GROUPS = [
 LIMITS = [
     "It acts as you: it sees only what you can see in Public AI's Slack.",
     "Public channels only, unless you have opted in to private channels and DMs.",
-    "Posting, reacting, editing and deleting always ask you to confirm first.",
+    "Posting, scheduling, uploading, reacting, editing and deleting always ask you to confirm first.",
     "Searches are limited (5 a minute per person; Slack allows about 10 a minute for the whole workspace), so it reads channels directly when it can.",
     "It stores your Slack token encrypted and logs which tools are used, never message or search text.",
 ]
