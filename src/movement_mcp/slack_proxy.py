@@ -30,11 +30,19 @@ WRITE_TOOLS = frozenset(
         # File uploads (#26); names from Slack's MCP docs, to confirm in tools/list.
         "slack_get_file_upload_url",
         "slack_complete_file_upload",
-        # Canvases and to-dos (#37); names from Slack's own tool descriptions. Other write
-        # tools (lists, new channels and DMs) are found by name in the "hidden" log below.
+        # Canvases, to-dos and lists (#37); names from Slack's tool list (the "hidden"
+        # log below, 2026-12-22). Slack has no tool for new channels or DMs:
+        # tools/conversations.py does those.
         "slack_create_canvas",
         "slack_update_canvas",
+        "slack_create_todo",
         "slack_update_todo",
+        "slack_create_list",
+        "slack_update_list",
+        "slack_add_list_record",
+        "slack_update_list_record",
+        "slack_add_list_comment",
+        "slack_update_list_comment",
     }
 )
 # Never let through, even if Slack calls them read-only.
