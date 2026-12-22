@@ -18,7 +18,7 @@ import asyncpg
 MIGRATIONS: list[tuple[int, str, str]] = [
     (
         1,
-        "usage log and feedback",
+        "usage log, feedback, member settings",
         """
         CREATE TABLE IF NOT EXISTS usage_log (
             at          timestamptz NOT NULL DEFAULT now(),
@@ -34,6 +34,11 @@ MIGRATIONS: list[tuple[int, str, str]] = [
             at      timestamptz NOT NULL DEFAULT now(),
             member  text NOT NULL,
             text    text NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS member_settings (
+            member        text PRIMARY KEY,
+            auto_confirm  boolean NOT NULL DEFAULT false,
+            updated_at    timestamptz NOT NULL DEFAULT now()
         );
         """,
     ),

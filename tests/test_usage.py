@@ -9,6 +9,8 @@ from fastmcp import Client, FastMCP
 
 from movement_mcp.usage import Store, UsageLog, register, request_shape
 
+from conftest import fresh_database
+
 DB = os.environ.get("TEST_DATABASE_URL")
 
 
@@ -27,12 +29,10 @@ def test_shape_keeps_channel_and_limit_but_not_text():
 
 @pytest.mark.skipif(not DB, reason="set TEST_DATABASE_URL to run")
 def test_calls_and_feedback_are_recorded():
-    async def run():
-        conn = await asyncpg.connect(DB)
-        await conn.execute("DROP TABLE IF EXISTS usage_log, feedback, schema_migrations")
-        await conn.close()
+    db = fresh_database("usage_test")
 
-        store = Store(DB)
+    async def run():
+        store = Store(db)
         server = FastMCP("usage")
         server.add_middleware(UsageLog(store))
         register(server, store)
@@ -45,7 +45,7 @@ def test_calls_and_feedback_are_recorded():
             await c.call_tool("slack_search_public", {"query": "secret plans", "limit": 5})
             await c.call_tool("feedback", {"text": "couldn't find the grant doc"})
 
-        conn = await asyncpg.connect(DB)
+        conn = await asyncpg.connect(db)
         calls = await conn.fetch("SELECT tool, shape::text AS shape, ok FROM usage_log ORDER BY at")
         notes = await conn.fetch("SELECT text FROM feedback")
         await conn.close()

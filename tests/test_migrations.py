@@ -28,13 +28,22 @@ CREATE TABLE IF NOT EXISTS feedback (
     member  text NOT NULL,
     text    text NOT NULL
 );
+CREATE TABLE IF NOT EXISTS member_settings (
+    member        text PRIMARY KEY,
+    auto_confirm  boolean NOT NULL DEFAULT false,
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
 """
 
 COLUMNS = """
-SELECT table_name, column_name, data_type, is_nullable, column_default
-FROM information_schema.columns
-WHERE table_schema = $1 AND table_name IN ('usage_log', 'feedback')
-ORDER BY table_name, ordinal_position
+SELECT c.table_name, c.column_name, c.data_type, c.is_nullable, c.column_default,
+       k.constraint_name IS NOT NULL AS in_primary_key
+FROM information_schema.columns c
+LEFT JOIN information_schema.key_column_usage k
+  ON k.table_schema = c.table_schema AND k.table_name = c.table_name
+ AND k.column_name = c.column_name
+WHERE c.table_schema = $1 AND c.table_name IN ('usage_log', 'feedback', 'member_settings')
+ORDER BY c.table_name, c.ordinal_position
 """
 
 
@@ -66,7 +75,8 @@ def test_fresh_database_gets_exactly_the_old_tables():
         return before, after, applied, again
 
     before, after, applied, again = asyncio.run(run())
-    assert len(before) == 11  # the check sees both tables
+    assert len(before) == 14  # the check sees all three tables
+    assert sum(r[-1] for r in before) == 1  # and member_settings' primary key
     assert after == before
     assert applied == [n for n, _, _ in MIGRATIONS]
     assert again == []
