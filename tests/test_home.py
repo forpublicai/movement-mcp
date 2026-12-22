@@ -27,9 +27,9 @@ def test_home_page_points_to_public_ai_models_not_other_services(monkeypatch):
     r = _get(_app(monkeypatch), "/")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
     assert "https://mcp.publicai.network/mcp" in r.text
-    assert "https://api.publicai.co/v1" in r.text and "Apertus" in r.text
-    assert "always after you confirm" in r.text
-    assert "start ticked" in r.text
+    assert "https://api.publicai.co/v1" in r.text and '"mcp-remote"' in r.text
+    assert "asks\nbefore it posts" in r.text or "asks before it posts" in r.text
+    assert "Edit permissions" in r.text
     for other in ("Claude", "ChatGPT", "claude.ai", "OpenAI's", "Cursor"):
         assert other not in r.text
 

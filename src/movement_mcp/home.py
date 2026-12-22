@@ -48,6 +48,7 @@ PAGE = f"""<!doctype html>
   .lede {{ color: var(--soft); }}
   code, .addr {{ font: .92em ui-monospace, SFMono-Regular, Menlo, monospace; background: #fff;
                 border: 1px solid var(--line); border-radius: 6px; padding: .1em .4em; }}
+  pre {{ background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: .7em; overflow-x: auto; font-size: .85rem; }}
   .addr {{ display: inline-block; padding: .45em .7em; font-size: 1rem; user-select: all; }}
   a {{ color: var(--red); }}
   a.button {{ display: inline-block; background: var(--red); color: #fff; text-decoration: none;
@@ -60,63 +61,34 @@ PAGE = f"""<!doctype html>
 <body>
 <main>
 <img class="logo" src="/static/logo-wordmark.png" alt="Public AI">
-<h1>{NAME}: your AI assistant in Public AI's Slack</h1>
-<p class="lede">Use Public AI's own models, such as <strong>Apertus</strong>, in an app that supports MCP
-(the Model Context Protocol), sign in with Slack once, and your assistant can search, read and post in the
-Public AI Slack <strong>as you</strong>, seeing only what you can see.</p>
+<h1>{NAME}</h1>
+<p class="lede">Your AI assistant in Public AI's Slack, as you. It sees only what you can see, and asks
+before it posts.</p>
 
 <h2>Connect</h2>
 <ol>
-  <li><strong>Get a Public AI API key</strong> at <a href="{PLATFORM}">platform.publicai.co</a>.</li>
-  <li><strong>Add Public AI as a model provider</strong> in your app: choose "OpenAI-compatible", base URL
-      <code>{API_URL}</code>, paste your key, and pick Apertus (or another Public AI model).</li>
-  <li><strong>Add this MCP server</strong>, with the full address, ending in <code>/mcp</code>:<br>
-      <span class="addr">{MCP_URL}</span><br>
-      Sign in when asked, then click <em>Allow</em> on Slack's screen.</li>
+  <li>In any AI app that supports MCP, add this server and sign in with Slack:<br>
+      <span class="addr">{MCP_URL}</span></li>
+  <li>If your app doesn't open the Slack sign-in, add it through the <code>mcp-remote</code> helper
+      (needs <a href="https://nodejs.org">Node.js</a>):
+<pre>"public-ai-slack": {{
+  "command": "npx",
+  "args": ["-y", "mcp-remote", "{MCP_URL}"]
+}}</pre></li>
+  <li>Use a model that can call tools. For Public AI's own models, get a key at
+      <a href="{PLATFORM}">platform.publicai.co</a> and use <code>{API_URL}</code> as an
+      OpenAI-compatible provider.</li>
+  <li>Ask your assistant: <em>"What can you do?"</em></li>
 </ol>
-
-<h2>Apps we've tried</h2>
-<table>
-  <tr><th>App</th><th>Status</th></tr>
-  <tr><td>Zed</td><td>Works, with Apertus.</td></tr>
-  <tr><td>Jan</td><td>Connects with the full address ending in <code>/mcp</code> (without it: "404 Not Found").
-      Apertus doesn't yet call the tools reliably; newer Apertus releases may do better.</td></tr>
-  <tr><td>LM Studio</td><td>Sign-in currently hangs. We're looking into it.</td></tr>
-  <tr><td>Public AI Chat (chat.publicai.co)</td><td>Not yet: we're checking with the product team whether it
-      can connect.</td></tr>
-</table>
-<p>Any other app that supports remote MCP servers with sign-in should work: add the address above.
-Tell us in #movement-tech how it went.</p>
-
-<h2>Private channels and DMs: your choice</h2>
-<p>On Slack's screen, click <em>Edit permissions</em> to see each permission. The ones for
-<strong>private channels, direct messages and group DMs start ticked</strong>: untick them if you want your
-assistant to stay in public channels. Even when ticked, it only sees what you can already see. You can
-change your mind later: disconnect and sign in again.</p>
-
-<h2>What it can do</h2>
-<ul>
-  <li>Search messages, files, channels and people, and read channels, threads, files, canvases, lists,
-      to-dos and emoji.</li>
-  <li>Find which channels belong to a project, chapter, topic or event.</li>
-  <li>Post, schedule, upload files, react, edit or delete your own messages, start DMs and group DMs,
-      and write canvases, lists and to-dos, <strong>always after you confirm</strong>, or put a draft in
-      your Slack for you to send.</li>
-  <li>Take your feedback, and <em>disconnect</em> you: that revokes its access and deletes your stored token.</li>
-</ul>
-<p>If your app can't show the confirmation question, nothing is posted: ask for a draft instead.</p>
 
 <h2>Privacy</h2>
 <ul>
   <li>It acts as you, with your own Slack access, and nothing more.</li>
-  <li>Your Slack token is stored encrypted on Public AI's own server, and never shared with AI apps.</li>
-  <li>It logs which tools are used, never the text of messages or searches. Nothing is used to train models.</li>
-  <li>Disconnect at any time. Public AI's workspace owner can also remove the app.</li>
+  <li>Private channels and DMs are your choice: on Slack's screen, <em>Edit permissions</em> shows them.</li>
+  <li>Your Slack token is stored encrypted on Public AI's server and never shared with AI apps. Message text
+      isn't logged.</li>
+  <li>Ask it to <em>disconnect</em> at any time.</li>
 </ul>
-
-<h2>Limits</h2>
-<p>Slack allows only a few searches a minute for the whole workspace, so searches are capped at 5 a minute
-per person. Reading channels directly isn't affected as much.</p>
 
 <footer>Questions or ideas: #movement-tech in the Public AI Slack. Open source (MIT):
 <a href="{REPO}">{REPO.removeprefix('https://')}</a>.</footer>
