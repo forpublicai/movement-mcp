@@ -5,15 +5,22 @@ import pytest
 import yaml
 from fastmcp import FastMCP
 
-from movement_mcp.auth.slack import USER_SCOPES
-from movement_mcp.slack_proxy import ALLOWED_TOOLS, SlackClient
+from movement_mcp.auth.slack import BOT_SCOPES, PRIVATE_SCOPES, USER_SCOPES
+from movement_mcp.slack_proxy import WRITE_TOOLS, SlackClient
 
 ROOT = Path(__file__).parent.parent
 
 
 def test_manifest_user_scopes_match_code():
     manifest = yaml.safe_load((ROOT / "slack" / "manifest.yaml").read_text())
-    assert manifest["oauth_config"]["scopes"]["user"] == USER_SCOPES
+    scopes = manifest["oauth_config"]["scopes"]
+    assert scopes["user"] == USER_SCOPES + PRIVATE_SCOPES
+    assert scopes["user_optional"] == PRIVATE_SCOPES
+    assert scopes["bot"] == BOT_SCOPES
+    assert "users:read.email" not in scopes["user"]
+    # The two irreversible switches stay off.
+    assert manifest["settings"]["token_rotation_enabled"] is False
+    assert manifest["oauth_config"]["pkce_enabled"] is False
 
 
 def test_server_builds_with_tools(monkeypatch):
@@ -32,36 +39,38 @@ def test_server_builds_with_tools(monkeypatch):
 
 
 def _fake_slack() -> FastMCP:
-    """A stand-in for Slack's MCP server: one allowed tool, one that isn't."""
+    """A stand-in for Slack's MCP server: a read tool, an allowed write, an unknown write."""
     fake = FastMCP("fake slack")
 
-    @fake.tool
-    def slack_search_public(query: str) -> str:
-        return f"results for {query}"
+    @fake.tool(annotations={"readOnlyHint": True})
+    def slack_read_canvas(canvas_id: str) -> str:
+        return f"canvas {canvas_id}"
 
     @fake.tool
     def slack_schedule_message(channel_id: str, message: str, post_at: int) -> str:
         return "scheduled"
 
+    @fake.tool
+    def slack_create_canvas(title: str) -> str:
+        return "created"
+
     return fake
 
 
-def test_allowlist_hides_and_blocks_other_tools():
+def test_read_only_tools_and_listed_writes_pass_other_writes_dont():
     async def run():
         async with SlackClient(_fake_slack()) as client:
             listed = {t.name for t in await client.list_tools()}
-            found = await client.call_tool_mcp("slack_search_public", {"query": "x"})
+            found = await client.call_tool_mcp("slack_read_canvas", {"canvas_id": "F1"})
             with pytest.raises(ValueError, match="not available"):
-                await client.call_tool_mcp(
-                    "slack_schedule_message",
-                    {"channel_id": "C1", "message": "hi", "post_at": 1},
-                )
+                await client.call_tool_mcp("slack_create_canvas", {"title": "x"})
         return listed, found
 
     listed, found = asyncio.run(run())
-    assert listed == {"slack_search_public"}
-    assert "results for x" in str(found.content)
-    assert "slack_schedule_message" not in ALLOWED_TOOLS
+    # Read-only by Slack's own label; schedule is on the write list (behind confirmation).
+    assert listed == {"slack_read_canvas", "slack_schedule_message"}
+    assert "canvas F1" in str(found.content)
+    assert "slack_create_canvas" not in WRITE_TOOLS
 
 
 def test_search_cap_and_slow_down_message():

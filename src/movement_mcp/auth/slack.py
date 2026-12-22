@@ -21,7 +21,8 @@ SLACK_AUTHORIZE_URL = "https://slack.com/oauth/v2_user/authorize"
 SLACK_TOKEN_URL = "https://slack.com/api/oauth.v2.user.access"
 SLACK_AUTH_TEST_URL = "https://slack.com/api/auth.test"
 
-# Must match oauth_config.scopes.user in slack/manifest.yaml (a test checks).
+# The scopes every sign-in asks for. With PRIVATE_SCOPES they must match
+# oauth_config.scopes.user in slack/manifest.yaml (a test checks).
 USER_SCOPES = [
     "search:read.public",
     "search:read.users",
@@ -32,7 +33,33 @@ USER_SCOPES = [
     "chat:write",
     "reactions:read",
     "reactions:write",
+    # Added 2026-12-19 (owner): read files, canvases, lists, to-dos, emoji; upload.
+    "files:read",
+    "files:write",
+    "search:read.files",
+    "canvases:read",
+    "lists:read",
+    "todos:read",
+    "emoji:read",
 ]
+
+# Private channels and DMs (#24), opt-in: oauth_config.scopes.user_optional in the
+# manifest. How a member opts in (Slack's optional scopes, or a second sign-in
+# address) is settled by a live test; until then no sign-in asks for these.
+PRIVATE_SCOPES = [
+    "search:read.private",
+    "search:read.im",
+    "search:read.mpim",
+    "groups:history",
+    "groups:read",
+    "im:history",
+    "im:read",
+    "mpim:history",
+    "mpim:read",
+]
+
+# The app's own bot token, for the mirror of public channels (#16). Unused until then.
+BOT_SCOPES = ["channels:history", "channels:read", "users:read"]
 
 
 class SlackTokenVerifier(TokenVerifier):

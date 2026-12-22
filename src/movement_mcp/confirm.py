@@ -44,7 +44,16 @@ from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
 CONFIRM_TOOLS = frozenset(
-    {"slack_send_message", "slack_add_reaction", "slack_edit_message", "slack_delete_message"}
+    {
+        "slack_send_message",
+        "slack_add_reaction",
+        "slack_schedule_message",
+        "slack_edit_message",
+        "slack_delete_message",
+        # Uploads (#26): both steps ask until we see which one shares the file.
+        "slack_get_file_upload_url",
+        "slack_complete_file_upload",
+    }
 )
 # Tools whose question also shows the message's current text.
 SHOW_CURRENT = frozenset({"slack_edit_message", "slack_delete_message"})
@@ -76,6 +85,9 @@ def describe(tool: str, args: dict[str, Any]) -> str:
     action = {
         "slack_send_message": "Post this message in Slack as you?",
         "slack_add_reaction": "Add this reaction in Slack as you?",
+        "slack_schedule_message": "Schedule this message to post in Slack as you, later?",
+        "slack_get_file_upload_url": "Start uploading this file to Slack as you?",
+        "slack_complete_file_upload": "Share this uploaded file in Slack as you?",
         "slack_edit_message": "Edit this message of yours in Slack?",
         "slack_delete_message": "Delete this message of yours in Slack? This can't be undone.",
     }.get(tool, f"Run {tool} in Slack as you?")

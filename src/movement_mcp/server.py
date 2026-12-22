@@ -12,7 +12,7 @@ from starlette.responses import JSONResponse
 from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
-from movement_mcp.slack_proxy import ALLOWED_TOOLS, slack_tools
+from movement_mcp.slack_proxy import slack_tools
 from movement_mcp import channel_map, home, usage
 from movement_mcp.tools import about, account, disconnect, messages
 from movement_mcp.usage import Store, UsageLog
@@ -26,8 +26,9 @@ its channels instead of guessing names.
 Search with slack_search_public, then read channels and threads with slack_read_channel
 and slack_read_thread. Slack allows only a few searches a minute for the whole workspace,
 so prefer one well-filtered search over many broad ones, and read channels directly when
-you know them. Posting, reacting, and editing or deleting the member's own messages
-(slack_edit_message, slack_delete_message) ask the member to confirm first.
+you know them. Posting, scheduling, uploading, reacting, and editing or deleting the
+member's own messages (slack_edit_message, slack_delete_message) ask the member to
+confirm first.
 If something can't be done, tell the maintainers with feedback. Use whoami to see who you are signed in as."""
 
 
@@ -62,7 +63,6 @@ def build() -> FastMCP:
     mcp.add_middleware(
         ResponseLimitingMiddleware(
             max_size=80_000,
-            tools=sorted(ALLOWED_TOOLS),
             truncation_suffix="\n\n[Truncated: ask for fewer results or the next page.]",
         )
     )

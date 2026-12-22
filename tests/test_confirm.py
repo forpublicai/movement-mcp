@@ -90,6 +90,11 @@ def test_client_that_cant_ask_relies_on_its_own_prompt():
     assert posted == ["x"]
 
 
+def test_every_allowed_write_except_drafts_asks_first():
+    from movement_mcp.confirm import CONFIRM_TOOLS
+    from movement_mcp.slack_proxy import WRITE_TOOLS
+
+    assert WRITE_TOOLS - {"slack_send_message_draft"} <= CONFIRM_TOOLS
 
 def _run(mode, handler, client_info=None, tool="slack_send_message"):
     """Call a confirmed tool; return (posted, error, seconds until the call ended)."""
