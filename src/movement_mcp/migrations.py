@@ -42,6 +42,20 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         """,
     ),
+    (
+        2,
+        "last use of each sign-in",
+        # One row per grant (a member's sign-in from one AI app), keyed by
+        # OAuthProxy's upstream token ID. member is the Slack user ID, as in
+        # member_settings, so ending a member's last grant can delete their settings.
+        """
+        CREATE TABLE grant_seen (
+            grant_id    text PRIMARY KEY,
+            member      text,
+            last_seen   timestamptz NOT NULL DEFAULT now()
+        );
+        """,
+    ),
 ]
 
 # Any constant works; it only has to be the same in every instance of the app,

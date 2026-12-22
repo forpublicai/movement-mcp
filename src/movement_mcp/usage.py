@@ -133,6 +133,14 @@ class Store:
             member, on,
         )
 
+    async def forget_settings(self, member: str) -> None:
+        """Delete the member's settings (on disconnect, or when their sign-in idles out)."""
+        pool = await self._get_pool()
+        if pool is None:
+            self._settings.pop(member, None)
+            return
+        await pool.execute("DELETE FROM member_settings WHERE member = $1", member)
+
 
 class UsageLog(Middleware):
     def __init__(self, store: Store):

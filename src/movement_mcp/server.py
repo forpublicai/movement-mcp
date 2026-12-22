@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import os
 
 from fastmcp import FastMCP
@@ -14,7 +16,7 @@ from movement_mcp.auth.slack import slack_auth_from_env
 from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import slack_tools
-from movement_mcp import channel_map, home, usage
+from movement_mcp import channel_map, home, idle, usage
 from movement_mcp.tools import about, account, auto_confirm, disconnect, messages
 from movement_mcp.usage import Store, UsageLog
 
@@ -43,7 +45,14 @@ def build() -> FastMCP:
     async def startup(server: FastMCP):
         # Migrations run before the server takes traffic; a failure stops startup.
         await store.open()
-        yield {}
+        sweeper = asyncio.create_task(idle.sweep_daily(auth, store)) if store.url else None
+        try:
+            yield {}
+        finally:
+            if sweeper:
+                sweeper.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await sweeper
 
     mcp = FastMCP(
         "Public AI Movement",
@@ -64,10 +73,11 @@ def build() -> FastMCP:
     about.register(mcp)
     channel_map.register(mcp)
     usage.register(mcp, store)
-    disconnect.register(mcp, auth)
+    disconnect.register(mcp, auth, store)
     messages.register(mcp)
     mcp.add_provider(slack_tools())
     mcp.add_middleware(UsageLog(store))
+    mcp.add_middleware(idle.GrantSeen(auth, store))
     mcp.add_middleware(ConfirmWrites(store))
     mcp.add_middleware(SearchLimit())
     # About 20k tokens: under Claude Code's ~25k-token cap per tool result. Slack's own
