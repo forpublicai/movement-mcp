@@ -33,6 +33,12 @@ oauth_config:
       - lists:read
       - todos:read
       - emoji:read
+      - im:write
+      - mpim:write
+      - channels:write
+      - canvases:write
+      - lists:write
+      - todos:write
       - search:read.private
       - search:read.im
       - search:read.mpim
@@ -42,7 +48,8 @@ oauth_config:
       - im:read
       - mpim:history
       - mpim:read
-    # Private channels and DMs are opt-in (#24).
+      - groups:write
+    # Private channels and DMs are opt-in (#24): tick-boxes on Slack's screen.
     user_optional:
       - search:read.private
       - search:read.im
@@ -53,6 +60,7 @@ oauth_config:
       - im:read
       - mpim:history
       - mpim:read
+      - groups:write
     # The mirror of public channels (#16), with the app's own bot token.
     bot:
       - channels:history
