@@ -43,7 +43,11 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
-CONFIRM_TOOLS = frozenset({"slack_send_message", "slack_add_reaction"})
+CONFIRM_TOOLS = frozenset(
+    {"slack_send_message", "slack_add_reaction", "slack_edit_message", "slack_delete_message"}
+)
+# Tools whose question also shows the message's current text.
+SHOW_CURRENT = frozenset({"slack_edit_message", "slack_delete_message"})
 REQUEST_KEY = "confirm"
 NOT_CONFIRMED = "Not sent: the member didn't confirm."
 CONFIRM_TIMEOUT = float(os.environ.get("CONFIRM_TIMEOUT_SECONDS", "30"))
@@ -72,6 +76,8 @@ def describe(tool: str, args: dict[str, Any]) -> str:
     action = {
         "slack_send_message": "Post this message in Slack as you?",
         "slack_add_reaction": "Add this reaction in Slack as you?",
+        "slack_edit_message": "Edit this message of yours in Slack?",
+        "slack_delete_message": "Delete this message of yours in Slack? This can't be undone.",
     }.get(tool, f"Run {tool} in Slack as you?")
     lines = [action]
     for key, value in args.items():
@@ -100,6 +106,18 @@ def _question(message: str) -> mcp_types.ElicitRequest:
 def _accepted(result: Any) -> bool:
     content = getattr(result, "content", None) or {}
     return getattr(result, "action", None) == "accept" and content.get("confirm") is True
+
+
+async def _current_text_line(args: dict[str, Any]) -> str:
+    from movement_mcp.tools.messages import current_text
+
+    try:
+        text = await current_text(str(args.get("channel_id", "")), str(args.get("message_ts", "")))
+    except Exception:
+        text = None
+    if text is None:
+        return "Current text: (couldn't be read)"
+    return f"Current text: {text if len(text) <= 1500 else text[:1500] + '…'}"
 
 
 def _is_modern(ctx: Context) -> bool:
@@ -132,7 +150,10 @@ class ConfirmWrites(Middleware):
         if tool not in CONFIRM_TOOLS:
             return await call_next(context)
         ctx = context.fastmcp_context
-        message = describe(tool, context.message.arguments or {})
+        args = context.message.arguments or {}
+        message = describe(tool, args)
+        if tool in SHOW_CURRENT:
+            message += "\n" + await _current_text_line(args)
 
         if _shows_no_questions(ctx):
             log.warning("refused %s: client can't show questions; client: %s", tool, _client_name(ctx))

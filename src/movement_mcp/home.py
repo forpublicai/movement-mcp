@@ -82,8 +82,8 @@ and it can search, read and post in the Public AI Slack <strong>as you</strong>,
 <ul>
   <li>Search public messages, channels and people, and read channels and threads.</li>
   <li>Find which channels belong to a project, chapter, topic or event.</li>
-  <li>Post messages and reactions as you, <strong>always after you confirm</strong>, or put a draft
-      in your Slack for you to send.</li>
+  <li>Post messages and reactions as you, and edit or delete your own messages,
+      <strong>always after you confirm</strong>, or put a draft in your Slack for you to send.</li>
   <li>Take your feedback, and <em>disconnect</em> you: that revokes its access and deletes your stored token.</li>
 </ul>
 
