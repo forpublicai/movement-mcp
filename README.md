@@ -19,6 +19,7 @@ Add `https://mcp.publicai.network/mcp` in any app that supports remote MCP serve
 | Canvas, list and to-do writes; new channels, DMs and group DMs | Slack's own write tools, **after you confirm** |
 | `slack_edit_message`, `slack_delete_message` | Edit or delete **your own** messages, **after you confirm** (you see the current text first) |
 | `find_channels` | Which channels belong to a project, chapter, topic or event ([registry/channels.yaml](registry/channels.yaml)) |
+| `auto_confirm` | Turn auto-confirm on or off for yourself: posts and changes go ahead without the confirmation question. Off by default; turning it on asks you first; deleting a message always asks |
 | `feedback` | Tell the maintainers what it couldn't do |
 | `disconnect` | Revoke the server's access to your Slack and delete your stored token |
 | `what_can_you_do` | A short tour of what the server can do for you, built from the tools you actually have |
@@ -30,9 +31,9 @@ Which apps can post (technical notes on the confirmation question):
 |---|---|
 | Claude chat (claude.ai, desktop, mobile), Claude Code | Yes: the app shows the confirmation question |
 | ChatGPT | Yes: its own approval prompt asks you instead |
-| Cowork | No: it receives the question but doesn't show it ([anthropics/claude-ai-mcp#1046](https://github.com/anthropics/claude-ai-mcp/issues/1046)). The server refuses posts from Cowork at once with "nothing was posted"; drafts still work |
+| Cowork | No: it receives the question but doesn't show it ([anthropics/claude-ai-mcp#1046](https://github.com/anthropics/claude-ai-mcp/issues/1046)). The server refuses posts from Cowork at once with "nothing was posted"; drafts still work, and so do posts by a member who has turned on auto-confirm (no question to show) |
 
-Other apps that don't show the question: on the older MCP protocol the post stops after 30 seconds (`CONFIRM_TIMEOUT_SECONDS`) with "nothing was posted". On the 2026-07-28 protocol the app holds the question, so the server can't stop it sooner; nothing is posted either way. Confirmation is never skipped.
+Other apps that don't show the question: on the older MCP protocol the post stops after 30 seconds (`CONFIRM_TIMEOUT_SECONDS`) with "nothing was posted". On the 2026-07-28 protocol the app holds the question, so the server can't stop it sooner; nothing is posted either way. Confirmation is skipped only for a member who has turned on auto-confirm, and never for deleting a message.
 
 Private channels, DMs and group DMs are optional: Slack's sign-in screen shows them as tick-boxes, which start ticked; a member who unticks them keeps to public channels (#24). Searches are capped at 5 a minute per member, because Slack's search allowance is shared by the whole workspace.
 
@@ -40,7 +41,7 @@ Private channels, DMs and group DMs are optional: Slack's sign-in screen shows t
 
 The server is built with [FastMCP](https://gofastmcp.com). Its `OAuthProxy` makes this server the sign-in point AI clients see; behind it, each member signs in to Slack, and their Slack token is stored encrypted in Postgres. Slack's own tools are forwarded to Slack's MCP server (`mcp.slack.com/mcp`) with the calling member's token. Before a post or reaction, the server asks the member to confirm through their AI app (MCP elicitation); apps without that feature use their own approval prompt.
 
-Usage is logged per call (hashed member ID, tool, request shape, latency, errors), never message or search content.
+Usage is logged per call (hashed member ID, tool, request shape, latency, errors, and whether the call was auto-confirmed), never message or search content. Each member's auto-confirm setting is stored in Postgres by Slack user ID.
 
 ## Run it locally
 

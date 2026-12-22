@@ -13,6 +13,13 @@ elicitation) is not blocked: its own approval prompt runs before any tool not
 marked read-only, so the member is still asked, by the client. Drafts need no
 confirmation: a draft only appears in the member's own Slack composer.
 
+Auto-confirm (#22): a member can turn it on for themselves with the auto_confirm
+tool (off by default, stored per Slack user ID). While it's on, the server doesn't
+ask before their writes, and the usage log marks those calls auto_confirmed. Two
+things always ask anyway: slack_delete_message (it can't be undone) and turning
+auto-confirm on, so an agent can't switch it on without the member. Turning it off
+never asks.
+
 Some apps advertise elicitation but never show the question, and the call hangs
 until the app gives up (Cowork: about 180 s, anthropics/claude-ai-mcp#1046). The
 server can't make the question appear, so it fails fast and says nothing was posted:
@@ -43,6 +50,8 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.base import InputRequiredToolResult
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 
+from movement_mcp.usage import Store, mark_auto_confirmed, member_id
+
 CONFIRM_TOOLS = frozenset(
     {
         "slack_send_message",
@@ -56,8 +65,12 @@ CONFIRM_TOOLS = frozenset(
         "slack_create_canvas",
         "slack_update_canvas",
         "slack_update_todo",
+        # Turning auto-confirm on; turning it off passes straight through.
+        "auto_confirm",
     }
 )
+# Asked even when the member has turned auto-confirm on.
+ALWAYS_ASK = frozenset({"slack_delete_message", "auto_confirm"})
 # Tools whose question also shows the message's current text.
 SHOW_CURRENT = frozenset({"slack_edit_message", "slack_delete_message"})
 REQUEST_KEY = "confirm"
@@ -96,7 +109,14 @@ def describe(tool: str, args: dict[str, Any]) -> str:
         "slack_update_todo": "Change this to-do of yours in Slack?",
         "slack_edit_message": "Edit this message of yours in Slack?",
         "slack_delete_message": "Delete this message of yours in Slack? This can't be undone.",
+        "auto_confirm": (
+            "Turn on auto-confirm? Posting, scheduling, uploading, reacting and editing in "
+            "Slack as you will then go ahead without this question. Deleting a message "
+            "still asks. You can turn it off any time."
+        ),
     }.get(tool, f"Run {tool} in Slack as you?")
+    if tool == "auto_confirm":
+        return action
     lines = [action]
     for key, value in args.items():
         text = str(value)
@@ -162,13 +182,32 @@ def _shows_no_questions(ctx: Context) -> bool:
     return get_http_headers().get("x-anthropic-client", "").lower() == "cowork"
 
 
+async def _auto_confirm_on(store: Store | None) -> bool:
+    member = member_id()
+    if store is None or member is None:
+        return False
+    try:
+        return await store.get_auto_confirm(member)
+    except Exception:
+        log.exception("couldn't read auto-confirm setting; asking instead")
+        return False
+
+
 class ConfirmWrites(Middleware):
+    def __init__(self, store: Store | None = None):
+        self.store = store
+
     async def on_call_tool(self, context: MiddlewareContext, call_next):
         tool = context.message.name
         if tool not in CONFIRM_TOOLS:
             return await call_next(context)
         ctx = context.fastmcp_context
         args = context.message.arguments or {}
+        if tool == "auto_confirm" and args.get("on") is False:
+            return await call_next(context)  # turning it off never asks
+        if tool not in ALWAYS_ASK and await _auto_confirm_on(self.store):
+            mark_auto_confirmed()
+            return await call_next(context)
         message = describe(tool, args)
         if tool in SHOW_CURRENT:
             message += "\n" + await _current_text_line(args)
