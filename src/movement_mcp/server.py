@@ -17,7 +17,7 @@ from movement_mcp.confirm import ConfirmWrites
 from movement_mcp.limits import SearchLimit
 from movement_mcp.slack_proxy import slack_tools
 from movement_mcp import channel_map, home, idle, usage
-from movement_mcp.tools import about, account, auto_confirm, disconnect, messages
+from movement_mcp.tools import about, account, auto_confirm, conversations, disconnect, messages
 from movement_mcp.usage import Store, UsageLog
 
 INSTRUCTIONS = """\
@@ -34,6 +34,8 @@ member's own messages (slack_edit_message, slack_delete_message) ask the member 
 confirm first. A member can turn that question off for themselves with auto_confirm
 (off by default; turning it on asks them, turning it off doesn't); deleting still asks.
 Only turn it on when the member asks you to.
+To message one or several people together, get a DM or group DM with slack_open_conversation
+(user IDs from slack_search_users), then post there with slack_send_message.
 If something can't be done, tell the maintainers with feedback. Use whoami to see who you are signed in as."""
 
 
@@ -75,6 +77,7 @@ def build() -> FastMCP:
     usage.register(mcp, store)
     disconnect.register(mcp, auth, store)
     messages.register(mcp)
+    conversations.register(mcp)
     mcp.add_provider(slack_tools())
     mcp.add_middleware(UsageLog(store))
     mcp.add_middleware(idle.GrantSeen(auth, store))
