@@ -53,6 +53,9 @@ CONFIRM_TOOLS = frozenset(
         # Uploads (#26): both steps ask until we see which one shares the file.
         "slack_get_file_upload_url",
         "slack_complete_file_upload",
+        "slack_create_canvas",
+        "slack_update_canvas",
+        "slack_update_todo",
     }
 )
 # Tools whose question also shows the message's current text.
@@ -88,6 +91,9 @@ def describe(tool: str, args: dict[str, Any]) -> str:
         "slack_schedule_message": "Schedule this message to post in Slack as you, later?",
         "slack_get_file_upload_url": "Start uploading this file to Slack as you?",
         "slack_complete_file_upload": "Share this uploaded file in Slack as you?",
+        "slack_create_canvas": "Create this canvas in Slack as you?",
+        "slack_update_canvas": "Change this canvas in Slack as you?",
+        "slack_update_todo": "Change this to-do of yours in Slack?",
         "slack_edit_message": "Edit this message of yours in Slack?",
         "slack_delete_message": "Delete this message of yours in Slack? This can't be undone.",
     }.get(tool, f"Run {tool} in Slack as you?")
